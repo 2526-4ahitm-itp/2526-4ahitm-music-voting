@@ -108,13 +108,13 @@ The audio for a local party exists only on the laptop that runs the TV player. T
   - Non-audio files are ignored silently.
 
 ### D9 — Host correction is party-scoped
-- **What:** `PATCH /api/party/{id}/local-tracks/{trackId}` (host PIN required) sets artist, title and album and marks the source `HOST`.
+- **What:** `PATCH /api/party/{id}/local/tracks/{trackId}` (host PIN required) sets artist, title and album and marks the source `HOST`.
   - The correction never writes to `track_recognition_cache`.
   - A later fingerprint result does not overwrite a `HOST` entry.
-  - The same list UI is shown on the TV laptop (setup page and a "Songs bearbeiten" entry) and in the host dashboard on the phone.
+  - The same list UI is shown on the TV laptop (setup page and a "Songs bearbeiten" entry) and on the host's phone under "Songs bearbeiten" in the host menu (`/songs`).
 
 ### D10 — Covers
-- **Embedded cover:** the browser scales it to 200 × 200 px JPEG (~15 kB), uploads it with the track and stores it as `bytea`, served at `/api/party/{id}/local-tracks/{trackId}/cover`. It is deleted with the party.
+- **Embedded cover:** the browser scales it to 200 × 200 px JPEG (~15 kB), uploads it with the track and stores it as `bytea`, served at `/api/party/{id}/local/tracks/{trackId}/cover`. It is deleted with the party.
 - **Otherwise:** if a release group is known, `https://coverartarchive.org/release-group/{mbid}/front-250` is stored as the image URL. Clients load it directly; failures fall back to the existing placeholder (`web-ui` "Cover Images Have a Working Fallback").
 - **Otherwise:** no image, so the placeholder is shown.
 - **Rejected:** uploading full-size covers (size, no benefit).
@@ -123,13 +123,16 @@ The audio for a local party exists only on the laptop that runs the TV player. T
 - **What:** new party-scoped SSE events to the TV:
   - `local-play {trackId, positionMs}`, `local-pause`, `local-resume {positionMs}`;
   - plus the existing `track-changed`.
-- The TV answers with `POST .../local-playback/started` (play acceptance, so the advance commits like with Spotify) and calls the existing `POST .../next` on the `ended` event.
-- Errors (decoding failure, missing file) → `POST .../local-playback/failed` → the backend marks the track and advances.
+- The advance commits when the backend sends `local-play` (as with Spotify's 2xx). After a reload the TV calls `POST .../local/player/ready` and gets the current song and position back. On the `ended` event it calls the existing `POST .../track/next`.
+- Errors (decoding failure, missing file) → `POST .../local/playback/failed` → the backend marks the track and advances.
 - **Rejected:** letting the TV decide what plays next (would split the source of truth; the DB stays authoritative).
 
-### D12 — Autoplay unlock
-- **What:** browsers block audio without a user gesture. The TV shows one button "Party starten" before the first song and after each reload. In Firefox/Safari it is combined with "Musikordner erneut wählen".
-- Until the click, the backend treats the device as not ready, so the existing "Play Controls Locked Without Active Playback Device" behaviour applies.
+### D12 — Autoplay unlock without a TV click in the normal case
+- **What:** browsers allow sound only in a tab the user has interacted with. The local setup runs in the same tab as the player (D15), so when the player opens, the TV tests this by playing a short silent sound with sound on.
+  - **Allowed:** the TV reports itself ready (`POST .../local/player/ready`), and the host starts the music with Play in the dashboard (Miriam's decision, 2026-11-30).
+  - **Blocked, or after a reload:** a single button is shown ("Party starten", or "Zugriff erlauben" / "Musikordner erneut wählen", which reattach the folder at the same time).
+- Until the TV is ready, the backend treats the device as not ready, so the existing "Play Controls Locked Without Active Playback Device" behaviour applies. The `device-updated` event unlocks the dashboard controls.
+- The end of the silent sound must not count as a song end.
 
 ### D13 — Refill and empty queue
 - **What:** `LocalMusicProvider.refillQueue` picks a random guest-visible track that is not in the queue and has not played in this party.
@@ -163,18 +166,31 @@ local_track (
   file_key VARCHAR NOT NULL, content_hash VARCHAR, mime_type VARCHAR, duration_ms INTEGER,
   artist VARCHAR, title VARCHAR, album VARCHAR,
   source VARCHAR NOT NULL,          -- TAG | FILENAME | FINGERPRINT | HOST | UNKNOWN
-  status VARCHAR NOT NULL,          -- OK | UNKNOWN | UNPLAYABLE | MISSING | DUPLICATE
+  status VARCHAR NOT NULL,          -- OK | UNKNOWN | UNPLAYABLE | MISSING | DUPLICATE | FAILED
+  playable BOOLEAN,                 -- canPlayType result of the TV browser
   duplicate_of UUID, mb_recording_id VARCHAR, mb_release_group_id VARCHAR,
-  cover_thumb BYTEA, cover_url TEXT, played BOOLEAN DEFAULT FALSE,
+  cover_thumb BYTEA, has_cover BOOLEAN, cover_url TEXT,
+  fingerprint_state VARCHAR,        -- PENDING | DONE | NO_MATCH | SKIPPED
+  played BOOLEAN, created_at TIMESTAMPTZ,
   UNIQUE (party_id, file_key))
 
 track_recognition_cache (
   content_hash VARCHAR PK, artist VARCHAR, title VARCHAR, album VARCHAR,
-  mb_recording_id VARCHAR, mb_release_group_id VARCHAR, created_at TIMESTAMPTZ)
+  mb_recording_id VARCHAR, mb_release_group_id VARCHAR, matched BOOLEAN, created_at TIMESTAMPTZ)
 ```
+- `has_cover` exists so search and queue never load the lazy `cover_thumb` bytes.
+- `matched = false` caches "AcoustID knows no match" as well, so the same file is not asked again.
 - Existing data needs no migration: new tables only.
 - The k8s Postgres has no volume and is re-initialised from the ConfigMap on deploy, so the ConfigMap must be updated together with `setup.sql`. The cache is therefore lost on each deploy in the current cluster setup, which is acceptable.
 - `local_track` rows are removed with their party (existing one-month deletion via cascade).
+
+### Implementation notes (added during apply)
+- **Queue code shared:** the provider-independent queue, like and progress SQL moved from `SpotifyMusicProvider` into `service/QueueQueries`, which both providers use (D1).
+- **Search matching in Java:** it ignores case and accents ("arzte" finds "Die Ärzte"), so it does not depend on the DB collation.
+- **Chromaprint without top-level await:** `services/chromaprint.ts` loads the emscripten factory of `@unimusic/chromaprint` directly, because the package entry uses top-level await, which the Karma build rejects. Decoding uses an `OfflineAudioContext`. `chromaprint.wasm` is copied to the build root via `angular.json` assets.
+- **Player stays in the setup tab:** for local parties `party-ready` opens the player in the same tab, so the chosen folder stays in memory and no reattach is needed. A new window would lose the `File` objects.
+- **Start click:** the silent unlock sound must not count as a song end (found in the live test).
+- **AcoustID request (live check):** `meta=compress` returns only recording ids, and requesting `releasegroups` drops title and artists for recordings without a known release. So the client asks with `recordings releasegroups` first and, if the names are missing, once more with `recordings` only. An answer with `status != ok` is an error, not "no match": it keeps the track pending and is never cached.
 
 ## Risks / Trade-offs
 
@@ -198,4 +214,21 @@ track_recognition_cache (
 ## Open Questions
 
 - Which Chromaprint WASM package works in all four browsers with Angular 22? Answered by the spike (D16).
+
+### Spike results (2026-11-30, Chromium 153 in the devbox)
+Test files: 30 s synthetic melodies generated by `ai/scratch/local-folder-spike/gen.mjs` (MP3 with ID3 tags and cover, MP3 without tags, "Künstler - Titel" MP3, WAV with the same melody as an MP3, a corrupt file). FLAC and M4A could not be generated without a native encoder and are left to the manual browser test.
+
+| Library | Kind | Time per 30 s file | Notes |
+|---|---|---|---|
+| `music-metadata` 13 | tag reader | < 20 ms | artist/title/album/cover read correctly; untagged files give empty fields; the corrupt file fails cleanly |
+| `@unimusic/chromaprint` 0.1.4 | original C Chromaprint compiled to WASM (fpcalc logic) | 270–550 ms incl. its own decoding | reference implementation; plain ESM with `new URL('chromaprint.wasm', import.meta.url)`; corrupt file → "Unable to decode audio data" |
+| `rusty-chromaprint-wasm` 0.1.5 | Rust port, "test2/fpcalc compatible" | ~230 ms decode + ~100 ms | uses the ESM-WASM import form that esbuild/Angular cannot bundle; had to be instantiated by hand |
+| `chromaprint-web` 1.0.2 | other Rust port | ~230 ms decode + ~130 ms | output differs more from the reference than rusty |
+
+- The compressed fingerprints of the three libraries are not byte-identical (different resampling/decoding), but share the header. AcoustID lookups match fuzzily, so this is expected.
+- Robustness: the raw fingerprint of the same melody as MP3 vs. WAV is 96.8 % bit-identical; a different melody only 54 % (random level). Duplicate detection via AcoustID or similarity works.
+- `canPlayType`: MP3 "probably", WAV "maybe" in Chromium. Both must count as playable (D7).
+- Speed: about 0.5 s per 30 s in Chromium, so roughly 1–2 s per song for the first 120 s. A 5000-song folder takes over an hour of background fingerprinting. Tags and names make search usable at once (D5), so this is acceptable, but the progress display must show it.
+- Firefox and WebKit cannot run in the devbox (missing NSS/GTK system libraries). They are tested by hand with the same test page (`run.mjs serve`, port 4310).
+- **Decision:** plan A with `@unimusic/chromaprint`, because it is the original algorithm AcoustID uses. A real lookup with the AcoustID key is still to be confirmed (task 8.2).
 - The exact AcoustID application name and contact for the User-Agent. Miriam decides when registering.

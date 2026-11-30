@@ -278,6 +278,7 @@ export SPOTIFY_REDIRECT_URI=http://127.0.0.1:8080/api/spotify/callback
 export SPOTIFY_WEB_REDIRECT_URI=http://127.0.0.1:4200/select-playlist
 export MUSICVOTING_JOIN_BASE_URL=http://localhost:4200/join
 export SPOTIFY_TOPCHARTS_PLAYLIST_ID=
+export ACOUSTID_API_KEY=             # optional, nur für lokale Ordner (acoustid.org)
 export SPOTIFY_CLIENT_ID=dummy        # Platzhalter, reicht für die Tests
 export SPOTIFY_CLIENT_SECRET=dummy
 D="$(dirname "${BASH_SOURCE[0]}")"

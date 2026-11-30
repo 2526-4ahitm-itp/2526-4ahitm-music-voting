@@ -55,6 +55,24 @@ Alle Endpunkte sind 🔒. Einträge: `{id, kind, value, label, imageUrl}` mit `k
 | `DELETE` | `/{entryId}` | Eintrag entfernen. `204`; `404` wenn unbekannt oder von einer anderen Party. |
 | `GET` | `/artists?q=` | Künstlersuche für die Blocklist-Seite → `[{id, name, imageUrl}]`; leeres `q` → `[]`. |
 
+## Lokaler Ordner — `/api/party/{partyId}/local`
+
+Nur für Partys mit `provider: "local"` (sonst `409`). Die Musikdateien bleiben auf dem TV-Laptop; der Browser lädt nur Metadaten hoch. Dateien werden **nie** umbenannt, die Zuordnung „Datei → Song“ steht in `local_track`. Alle Endpunkte außer `cover` sind 🔒.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `POST` | `/tracks` 🔒 | Katalog-Paket (max. 200): `{tracks:[{fileKey, contentHash, mimeType, playable, durationMs, artist, title, album, source, cover}], totalFiles}` → `{created, updated, rejected, limitReached, tracks:{fileKey→id}}`. Höchstens 5000 Dateien pro Party. |
+| `POST` | `/reattach` 🔒 | Nach einem Neuladen des TVs: `{fileKeys:[…]}` → `{matched, missing, unknownFileKeys, tracks}`. Fehlende Dateien werden für Gäste ausgeblendet. |
+| `POST` | `/fingerprints` 🔒 | `[{trackId, fingerprint, durationSeconds}]` → `202 {queued, configured}`. Das Backend fragt AcoustID im Hintergrund (max. 3 Anfragen/s für alle Partys). |
+| `GET` | `/status` 🔒 | Zähler (`total`, `visible`, `unknown`, `problems`, `duplicates`, …), `acoustidConfigured`, `playerReady`. |
+| `GET` | `/tracks` 🔒 | Songliste des Hosts mit `status` (`OK`, `UNKNOWN`, `UNPLAYABLE`, `MISSING`, `DUPLICATE`, `FAILED`) und `source`. |
+| `PATCH` | `/tracks/{trackId}` 🔒 | Korrektur `{artist, title, album}`; gilt nur für diese Party. |
+| `GET` | `/tracks/{trackId}/cover` | Eingebettetes Cover (JPEG, max. 200 px). |
+| `POST` | `/player/ready` 🔒 | TV hat „Party starten“ geklickt → zählt als Wiedergabegerät; Antwort `{current}` mit Song und Position. |
+| `POST` | `/playback/failed` 🔒 | `{trackId}`: Datei nicht abspielbar → ausgeblendet, nächster Song. |
+
+Suche, Queue, Likes, `play`/`pause`/`resume`/`next` laufen über die normalen `/track`-Endpunkte; lokale Songs haben die URI `local:<trackId>`.
+
 ## Spotify (party-scoped) — `/api/party/{partyId}/spotify`
 
 | Methode | Pfad | Beschreibung |
