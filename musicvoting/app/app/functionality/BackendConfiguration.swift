@@ -28,6 +28,16 @@ enum BackendConfiguration {
         return baseURL.appendingPathComponent(trimmed)
     }
 
+    /// Cover image URL from the backend: absolute (Spotify, Cover Art Archive) or relative to the
+    /// backend, like the thumbnails of local folder parties ("/api/party/…/cover").
+    static func imageURL(_ raw: String) -> URL? {
+        guard !raw.isEmpty else { return nil }
+        if raw.hasPrefix("/") {
+            return endpoint(raw)
+        }
+        return URL(string: raw)
+    }
+
     @discardableResult
     static func setBaseURLString(_ rawValue: String) -> Bool {
         guard let normalized = normalizedBaseURLString(rawValue) else {

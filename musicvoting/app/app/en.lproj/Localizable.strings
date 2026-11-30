@@ -21,6 +21,9 @@
 "hostmenu.subtitle" = "What would you like to do?";
 "hostmenu.createParty" = "Create party";
 "hostmenu.createPartySubtitle" = "Start a new party";
+"hostmenu.localFolder" = "Local folder";
+"hostmenu.localFolderSubtitle" = "Only possible on a computer";
+"hostmenu.localFolderDisabled" = "Not available";
 "hostmenu.openDashboard" = "Open dashboard";
 "hostmenu.openDashboardSubtitle" = "Control existing party via PIN";
 "hostmenu.error.createFailed" = "Could not create party. Please try again.";
