@@ -93,6 +93,7 @@ Wichtige Properties (lokal in `application.properties`, in Kubernetes als Env-Va
 | `spotify.ios.redirect.uri` | `SPOTIFY_IOS_REDIRECT_URI` | `musicvotingapp://callback` |
 | `spotify.market` | `SPOTIFY_MARKET` | Markt für „ähnliche Songs“ (Default `AT`) |
 | `spotify.topcharts.playlist.id` | `SPOTIFY_TOPCHARTS_PLAYLIST_ID` | optionale Fallback-Playlist |
+| `acoustid.api-key` | `ACOUSTID_API_KEY` | optional: AcoustID-Application-Key für Partys mit lokalem Ordner (Erkennung per Fingerabdruck) |
 | `musicvoting.join.base-url` | `MUSICVOTING_JOIN_BASE_URL` | Basis-URL im QR-Code |
 
 ## Tests

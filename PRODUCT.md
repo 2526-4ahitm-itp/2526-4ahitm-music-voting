@@ -38,7 +38,7 @@ What MusicVoting does that a shared Spotify queue (e.g. Spotify Jam) does not, a
 
 ## Capabilities and Constraints
 
-- Provider: Spotify (host needs Premium). YouTube is specified but not implemented in the web host flow. No other providers.
+- Provider: Spotify (host needs Premium) or a local music folder on the TV laptop (web only; files are read, never changed; recognition by tags, file names and AcoustID fingerprint). YouTube is specified but not implemented in the web host flow. No other providers.
 - Two codes: the **Voting-PIN** (public, guests join with it) and the **Gastgeber-PIN** (secret, lets the host return to the dashboard).
 - Blocklist per party: words (whole word, case-insensitive), artists, songs. Blocked songs cannot be added and are greyed out in search; guests never learn why.
 - Guests are never attributed on the shared screen.

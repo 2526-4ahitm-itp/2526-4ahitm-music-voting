@@ -63,6 +63,25 @@ Ein Like eines Geräts für einen Queue-Eintrag.
 | `voted_at` | `TIMESTAMPTZ` | Default `NOW()` |
 | | | **UNIQUE (`queue_entry_id`, `device_id`)** → ein Like pro Gerät/Song |
 
+### `local_track`
+Partys mit lokalem Ordner: welche Datei welcher Song ist. Die Datei selbst bleibt auf dem TV-Laptop und wird nie umbenannt.
+
+| Spalte | Typ | Hinweise |
+|---|---|---|
+| `id` | `UUID` PK | URI in Queue und Blocklist: `local:<id>` |
+| `party_id` | `VARCHAR` → `party(id)` | `ON DELETE CASCADE` |
+| `file_key` | `VARCHAR` | `relativer/pfad.mp3|größe`; **UNIQUE (`party_id`, `file_key`)** |
+| `content_hash` | `VARCHAR` | SHA-256 über das erste MB + Größe (Cache-Schlüssel) |
+| `artist`, `title`, `album` | `VARCHAR` | erkannte oder korrigierte Werte |
+| `source` | `VARCHAR` | `TAG`, `FILENAME`, `FINGERPRINT`, `HOST`, `UNKNOWN` |
+| `status` | `VARCHAR` | nur `OK` ist für Gäste sichtbar |
+| `cover_thumb` / `has_cover` / `cover_url` | `BYTEA` / `BOOLEAN` / `TEXT` | eingebettetes Cover (≤ 200 px) oder Cover-Art-Archive-Link |
+| `fingerprint_state` | `VARCHAR` | `PENDING`, `DONE`, `NO_MATCH`, `SKIPPED` |
+| `played` | `BOOLEAN` | Auto-Refill bevorzugt ungespielte Songs |
+
+### `track_recognition_cache`
+AcoustID-Ergebnisse partyübergreifend, Schlüssel `content_hash`. Enthält keine Pfade, Partys oder Host-Daten; Host-Korrekturen landen nie hier.
+
 ## Beziehungen
 
 {{< plantuml id="er" >}}

@@ -24,6 +24,10 @@ Der Stream ist `GET /api/spotify/events?source={web|ios}&partyId={id}`
 | `party-ended` | Party beendet (manuell/Auto-Expiry) | zur Startseite, Session löschen |
 | `blocklist-updated` | Blocklist-Eintrag hinzugefügt/entfernt (nur **Web**) | offene Suche neu ausführen, damit gesperrte Songs sofort ausgegraut sind. Payload nur `partyId`, nie der Eintrag |
 | `login-success` | Provider-Login abgeschlossen | Player initialisieren (siehe Hinweis) |
+| `local-play` / `local-resume` | Lokaler Ordner: Backend startet bzw. setzt einen Song fort (`trackId`, `positionMs`) | nur TV: Datei aus dem Ordner abspielen |
+| `local-pause` | Lokaler Ordner: Pause | nur TV: `<audio>` pausieren |
+| `local-catalog-updated` | Lokaler Ordner: Songs erkannt, korrigiert oder ausgeblendet (Web und iOS) | offene Suche bzw. Songliste neu laden |
+| `device-updated` | Lokaler Ordner: TV hat „Party starten“ geklickt | Steuerung freischalten |
 
 ## Party-Scoping
 

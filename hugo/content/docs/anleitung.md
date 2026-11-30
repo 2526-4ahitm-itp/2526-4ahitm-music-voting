@@ -97,7 +97,8 @@ Danach kannst du einer neuen Party beitreten, sobald du einen neuen PIN oder QR-
 ## 2.1 Party erstellen
 
 1. Öffne die App, tippe auf **„Gastgeber einer Party“** und dann auf **„Party erstellen“**.
-2. Wähle deinen **Musik-Anbieter** (Spotify).
+2. Wähle deinen **Musik-Anbieter**: **Spotify** (du brauchst Premium) oder **Lokaler Ordner**
+   (Musikdateien von deinem Computer, siehe unten).
    - Der Anbieter gilt für die ganze Party und kann später **nicht** mehr gewechselt werden.
 3. Melde dich bei Spotify an (OAuth).
    - Dieser Login gilt **nur für diese Party**.
@@ -111,6 +112,25 @@ Danach kannst du einer neuen Party beitreten, sobald du einen neuen PIN oder QR-
 > [!NOTE]
 > Gast-PIN und Host-PIN sind **unterschiedlich**. Den Host-PIN brauchst du nicht weiterzugeben –
 > teile nur den Gast-PIN bzw. den QR-Code mit deinen Gästen.
+
+### Party mit lokalem Ordner
+
+Statt Spotify kann die Musik aus einem Ordner auf deinem Laptop kommen (MP3, WAV und andere Formate,
+die dein Browser abspielt). Das geht nur am **Computer** – in der iOS-App ist die Option ausgegraut.
+
+1. Wähle bei „Party erstellen“ **„Lokaler Ordner“** – und zwar auf dem Laptop, der später am TV hängt.
+2. Tippe auf **„Ordner wählen“** und wähle deinen Musikordner (Unterordner zählen mit, höchstens 5000 Songs).
+   MusicVoting **liest die Dateien nur** – nichts wird umbenannt, verschoben oder hochgeladen.
+3. Die Songs werden erkannt: sofort über die eingebetteten Infos (Künstler, Titel) bzw. den Dateinamen,
+   danach im Hintergrund über einen **Audio-Fingerabdruck** – so werden auch Dateien wie `track07.wav` erkannt.
+4. Unter **„Songs prüfen und bearbeiten“** kannst du Künstler und Titel korrigieren. Unbekannte Songs sehen
+   deine Gäste erst, wenn sie einen Namen haben. Auch während der Party geht das im Menü unter **„Songs bearbeiten“**.
+5. Tippe auf **„Weiter“**, richte optional die Blocklist ein und öffne den Player **auf diesem Laptop**.
+6. Klick am TV einmal auf **„Party starten“** – erst dann darf der Browser Musik abspielen.
+
+> [!NOTE]
+> Lädst du die Player-Seite neu, fragt sie in Chrome/Edge nach **„Zugriff erlauben“**, in Firefox/Safari
+> wählst du denselben Ordner **erneut**. Die Songs sind dann sofort wieder da, die Party läuft weiter.
 
 ## 2.2 Musik auf den Monitor/TV bringen
 

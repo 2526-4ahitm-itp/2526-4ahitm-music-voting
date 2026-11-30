@@ -23,7 +23,7 @@ Today every party needs a Spotify Premium account. Many hosts have their music a
   - the TV player plays the file through an `<audio>` element, controlled by the backend over SSE;
   - song end, skip, pause, resume, likes, queue order and the "Warteschlange ist leer" behaviour work as before;
   - the queue is refilled with not-yet-played songs from the folder;
-  - the TV needs one click ("Party starten") before audio can play (browser autoplay rule), and again after a reload.
+  - the host starts the music with Play in the dashboard. A click on the TV is needed only if the browser blocks sound or after a reload ("Party starten" / reattach the folder).
 - **Blocklist** in local parties: words as before. Artists are matched by normalised artist name, songs by their local track ID.
 - **iOS app:** guests use local parties normally. When creating a party, "Lokaler Ordner" is shown disabled with "Nur am Computer möglich".
 - Not in this change: AI clean-up of messy names. It follows as a separate change (`add-ai-track-cleanup`).

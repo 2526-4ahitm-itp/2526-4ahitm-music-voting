@@ -144,7 +144,7 @@ The system MUST scan all subfolders but MUST use at most 5000 audio files per pa
 - AND the host sees "Nur die ersten 5000 Songs werden verwendet."
 
 ### Requirement: Host Corrects Song Details for the Party
-The host MUST be able to change artist, title and album of any song in the party catalogue, including songs marked "Unbekannt", on the TV laptop and in the host dashboard on the phone. A correction MUST require the host PIN, MUST apply only to this party, MUST make an "Unbekannt" song visible to guests once artist and title are set, and MUST NOT be overwritten by a later automatic recognition. Changes MUST reach guests live via the `local-catalog-updated` SSE event.
+The host MUST be able to change artist, title and album of any song in the party catalogue, including songs marked "Unbekannt", on the TV laptop and on the host's phone (host menu "Songs bearbeiten"). A correction MUST require the host PIN, MUST apply only to this party, MUST make an "Unbekannt" song visible to guests once artist and title are set, and MUST NOT be overwritten by a later automatic recognition. Changes MUST reach guests live via the `local-catalog-updated` SSE event.
 
 #### Scenario: Host names an unknown song
 - GIVEN a song marked "Unbekannt"
@@ -194,8 +194,21 @@ In a local party, the TV player MUST play the songs from the chosen folder in th
 - THEN the next song starts instead
 - AND the broken song is hidden from guests
 
-### Requirement: TV Requires One Click Before Audio Plays
-Because browsers block sound without user interaction, the TV player of a local party MUST show a "Party starten" button before the first song and after every reload. Until it is clicked, the party MUST count as having no active playback device. In browsers that must reattach the folder, choosing the folder MUST count as this click.
+### Requirement: Music of a Local Party Starts from the Dashboard
+The host MUST start the music of a local party with the play button in the host dashboard, like in a Spotify party, without having to click on the TV. When the player is opened from the setup in the same browser tab, the TV MUST become the party's playback device by itself. Browsers allow sound only in a tab the user has interacted with. So only if the browser still blocks sound, or after the TV page was reloaded, the TV MUST show a single button. That button MUST say "Party starten", or "Zugriff erlauben" / "Musikordner erneut wählen" when the folder must be reattached. Until the TV is ready, the party MUST count as having no active playback device.
+
+#### Scenario: Host starts the music from the dashboard
+- GIVEN the host opened the player from the setup in the same tab
+- WHEN the player page has loaded
+- THEN no start button is shown on the TV
+- AND the play button in the host dashboard is enabled
+- AND pressing it starts the first song on the TV
+
+#### Scenario: Browser blocks sound
+- GIVEN the browser does not allow the TV tab to play sound
+- WHEN the player page loads
+- THEN the TV shows "Party starten"
+- AND the dashboard says the player must be opened first until the button was clicked
 
 #### Scenario: Reload in Safari
 - GIVEN a local party running in Safari on the TV

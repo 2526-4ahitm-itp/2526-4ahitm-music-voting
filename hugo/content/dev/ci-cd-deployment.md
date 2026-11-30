@@ -47,6 +47,8 @@ Die App ist im HTL-Leonding-Cluster deployed und unter
 - **Backend-Env** zeigt auf die Produktions-URLs (`APP_PUBLIC_HOST`, `*_REDIRECT_URI`,
   `MUSICVOTING_JOIN_BASE_URL`) und die DB (`QUARKUS_DATASOURCE_*` → Service `postgres`), dazu die
   Auto-Refill-Werte `SPOTIFY_MARKET` (`AT`) und `SPOTIFY_TOPCHARTS_PLAYLIST_ID` (leer).
+  Optional `ACOUSTID_API_KEY` aus dem Secret `acoustid-credentials` (Schlüssel `api-key`) für Partys mit
+  lokalem Ordner; fehlt das Secret, startet das Backend trotzdem (`optional: true`).
 - **`SPOTIFY_WEB_REDIRECT_URI` muss auf `/select-playlist` zeigen** – sonst überspringt der Host nach
   dem Login die Standard-Playlist-Auswahl.
 - **Secrets:** `SPOTIFY_CLIENT_ID`/`SECRET` kommen aus dem Kubernetes-Secret `spotify-credentials`,
