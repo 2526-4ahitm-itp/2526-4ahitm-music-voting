@@ -28,6 +28,7 @@ nano .env        # Werte ersetzen
 | `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | DB-Zugang, kann so bleiben | – | `musicvoting` |
 | `SPOTIFY_MARKET` | ISO-Land für „ähnliche Songs" | – | `AT` |
 | `SPOTIFY_TOPCHARTS_PLAYLIST_ID` | Öffentliche, nutzereigene Playlist als Fallback (leer = aus) | – | *(leer)* |
+| `ACOUSTID_API_KEY` | Application-Key von acoustid.org für Partys mit lokalem Ordner (leer = Erkennung nur über Tags/Dateinamen) | – | *(leer)* |
 
 > **`DOMAIN` ist der einzige Domainname-Platzhalter.** Er wird daraus automatisch
 > abgeleitet an folgende Stellen verteilt — die müsst ihr **nicht** einzeln anfassen:

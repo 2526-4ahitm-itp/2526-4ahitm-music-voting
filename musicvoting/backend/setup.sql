@@ -49,6 +49,48 @@ CREATE TABLE blocklist_entry (
     UNIQUE (party_id, kind, value)
 );
 
+-- Local music folder parties (change add-local-folder-provider). The audio stays on the TV
+-- laptop; this table only maps a file (relative path + size) to the recognised song.
+-- Files are never renamed. Rows go with the party via ON DELETE CASCADE.
+CREATE TABLE local_track (
+    id                  UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+    party_id            VARCHAR     NOT NULL REFERENCES party(id) ON DELETE CASCADE,
+    file_key            VARCHAR     NOT NULL,   -- "relative/path.mp3|sizeInBytes"
+    content_hash        VARCHAR,                -- SHA-256 of the first 1 MB + size (cache key)
+    mime_type           VARCHAR,
+    duration_ms         INTEGER,
+    artist              VARCHAR,
+    title               VARCHAR,
+    album               VARCHAR,
+    source              VARCHAR     NOT NULL,   -- 'TAG' | 'FILENAME' | 'FINGERPRINT' | 'HOST' | 'UNKNOWN'
+    status              VARCHAR     NOT NULL,   -- 'OK' | 'UNKNOWN' | 'UNPLAYABLE' | 'MISSING' | 'DUPLICATE' | 'FAILED'
+    playable            BOOLEAN     NOT NULL DEFAULT TRUE,
+    duplicate_of        UUID,
+    mb_recording_id     VARCHAR,
+    mb_release_group_id VARCHAR,
+    cover_thumb         BYTEA,                  -- embedded cover, max. 200 x 200 px JPEG
+    has_cover           BOOLEAN     NOT NULL DEFAULT FALSE, -- cover_thumb is set (avoids loading the bytes)
+    cover_url           TEXT,                   -- Cover Art Archive URL when no embedded cover
+    fingerprint_state   VARCHAR     NOT NULL DEFAULT 'PENDING', -- 'PENDING' | 'DONE' | 'NO_MATCH' | 'SKIPPED'
+    played              BOOLEAN     NOT NULL DEFAULT FALSE,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (party_id, file_key)
+);
+CREATE INDEX local_track_party_idx ON local_track (party_id);
+
+-- Recognition results shared across parties, keyed by file checksum. Holds no path, party or
+-- host data; host corrections are never written here.
+CREATE TABLE track_recognition_cache (
+    content_hash        VARCHAR     PRIMARY KEY,
+    artist              VARCHAR,
+    title               VARCHAR,
+    album               VARCHAR,
+    mb_recording_id     VARCHAR,
+    mb_release_group_id VARCHAR,
+    matched             BOOLEAN     NOT NULL,   -- FALSE: AcoustID knew no match
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Resolve circular reference: party → queue_entry (added after queue_entry exists)
 ALTER TABLE party
     ADD COLUMN currently_playing_entry_id UUID REFERENCES queue_entry(id) ON DELETE SET NULL;

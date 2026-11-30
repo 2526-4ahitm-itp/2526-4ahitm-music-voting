@@ -54,6 +54,15 @@ spec:
             # search backstop still guarantees a next song.
             - name: SPOTIFY_TOPCHARTS_PLAYLIST_ID
               value: ""
+            # Local folder parties: AcoustID application key for fingerprint recognition.
+            # Optional — without the secret, songs are recognised from tags and file names only.
+            # Create it with: kubectl create secret generic acoustid-credentials --from-literal=api-key=…
+            - name: ACOUSTID_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: acoustid-credentials
+                  key: api-key
+                  optional: true
             - name: SPOTIFY_CLIENT_ID
               valueFrom:
                 secretKeyRef:

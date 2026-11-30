@@ -23,6 +23,11 @@ public class Party {
     // Spotify artist ids of every song added/played this party — the "similar songs" auto-fill
     // rotates randomly across these so it varies across the artists the crowd has shown interest in.
     private final Set<String> seenArtistIds = ConcurrentHashMap.newKeySet();
+    // Local folder parties only: true once the TV clicked "Party starten" (or reattached the
+    // folder). Browsers block audio until a user gesture, so before that the party counts as
+    // having no playback device (design D12). Memory only: after a backend restart the TV
+    // reports readiness again on its next start click.
+    private volatile boolean localPlayerReady;
 
     public Party(PartyId id, ProviderKind providerKind, String pin, String hostPin) {
         this.id = id;
@@ -86,6 +91,15 @@ public class Party {
 
     public Set<String> seenArtistIds() {
         return Set.copyOf(seenArtistIds);
+    }
+
+    /** True when the TV of a local folder party has unlocked audio (see {@link ProviderKind#LOCAL}). */
+    public boolean isLocalPlayerReady() {
+        return localPlayerReady;
+    }
+
+    public void setLocalPlayerReady(boolean ready) {
+        this.localPlayerReady = ready;
     }
 
     public SpotifyCredentials getSpotifyCredentials() {

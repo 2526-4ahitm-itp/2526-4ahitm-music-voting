@@ -63,6 +63,8 @@ services:
       - SPOTIFY_CLIENT_SECRET=${SPOTIFY_CLIENT_SECRET}
       - SPOTIFY_MARKET=${SPOTIFY_MARKET}
       - SPOTIFY_TOPCHARTS_PLAYLIST_ID=${SPOTIFY_TOPCHARTS_PLAYLIST_ID}
+      # Optional: AcoustID application key for local folder parties (recognition by fingerprint)
+      - ACOUSTID_API_KEY=${ACOUSTID_API_KEY:-}
     healthcheck:
       # Port-Check ohne Abhängigkeit von wget/curl (bash ist im JRE-Image vorhanden).
       test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8080' || exit 1"]

@@ -294,6 +294,9 @@ public class TrackResource {
         if (party.providerKind() == ProviderKind.SPOTIFY) {
             String deviceId = party.getSpotifyCredentials().getDeviceId();
             deviceActive = deviceId != null && !deviceId.isBlank();
+        } else if (party.providerKind() == ProviderKind.LOCAL) {
+            // The TV counts as a device only after its "Party starten" click (design D12).
+            deviceActive = party.isLocalPlayerReady();
         } else {
             deviceActive = true;
         }
