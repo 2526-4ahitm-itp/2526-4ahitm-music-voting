@@ -449,3 +449,65 @@
   font-weight: 700;
   text-align: center;
 }
+
+/* Local folder party: the one click before music can play (local-library spec
+   "TV Requires One Click Before Audio Plays"). Centred over the stage, sized for
+   viewing distance like the rest of the TV page. */
+.local-start {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.4vh;
+  padding: 4vh 6vw;
+  text-align: center;
+  background: var(--mv-stage);
+}
+
+.local-start-title {
+  margin: 0;
+  font-family: var(--mv-font-display);
+  font-size: 6vh;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.local-start-text {
+  margin: 0;
+  max-width: 60ch;
+  font-size: 2.8vh;
+  color: var(--mv-on-stage-muted);
+}
+
+.local-start-btn {
+  min-height: 9vh;
+  min-width: 52px;
+  padding: 0 5vh;
+  border: 0;
+  border-radius: var(--mv-radius-pill);
+  background: var(--mv-gradient);
+  color: var(--mv-on-accent);
+  font: inherit;
+  font-size: 3.4vh;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.local-start-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--mv-focus-ring);
+}
+
+.local-start-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.local-start-error {
+  margin: 0;
+  font-size: 2.4vh;
+  font-weight: 700;
+}

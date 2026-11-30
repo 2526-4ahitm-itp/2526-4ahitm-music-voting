@@ -1,0 +1,82 @@
+<!--
+  Setup step "Musikordner wählen" for local folder parties (local-library spec
+  "Host Chooses a Music Folder During Setup"), in the stage look like every page.
+  Files are only read; the page says so, because hosts worry about their music.
+-->
+<div class="host-stage">
+  <header class="host-top">
+    <span class="host-title">MusicVoting</span>
+    <mv-theme-toggle />
+  </header>
+
+  <main class="host-content folder-content">
+    <div class="stage-column">
+      <h1 class="stage-heading">Musikordner wählen</h1>
+      <p class="stage-lead">
+        Wähle den Ordner mit deiner Musik. MusicVoting liest die Dateien nur – nichts wird umbenannt oder verändert.
+      </p>
+      <p class="folder-hint">
+        <mv-icon name="tv" [size]="20" />
+        <span>Mach das auf dem Laptop, der später am TV die Musik spielt. Nur dort sind die Dateien.</span>
+      </p>
+
+      <button class="host-btn large primary pick-btn" type="button" [disabled]="picking()" (click)="chooseFolder()">
+        <mv-icon name="folder-open" [size]="22" />
+        {{ hasFolder() ? 'Anderen Ordner wählen' : 'Ordner wählen' }}
+      </button>
+
+      <div role="alert">
+        @if (error()) {
+          <p class="host-status error">{{ error() }}</p>
+        }
+      </div>
+
+      @if (hasFolder()) {
+        <section class="progress-box" aria-label="Fortschritt">
+          <p class="progress-line" aria-live="polite">
+            @if (progress().phase === 'reading') {
+              <mv-spinner label="" />
+              <span>{{ progress().read }} von {{ progress().total }} Dateien gelesen</span>
+            } @else if (progress().phase === 'fingerprinting') {
+              <mv-spinner label="" />
+              <span>Erkennung per Fingerabdruck: {{ progress().fingerprinted }} von {{ progress().fingerprintTotal }}</span>
+            } @else {
+              <mv-icon name="check" [size]="20" />
+              <span>Ordner gelesen</span>
+            }
+          </p>
+
+          @if (status(); as s) {
+            <ul class="counters">
+              <li><strong>{{ s.visible }}</strong> für Gäste sichtbar</li>
+              <li><strong>{{ s.unknown }}</strong> unbekannt</li>
+              <li><strong>{{ s.problems + s.duplicates }}</strong> ausgeblendet</li>
+            </ul>
+          }
+
+          @if (limitReached()) {
+            <p class="host-status">Nur die ersten {{ maxTracks }} Songs werden verwendet.</p>
+          }
+          @if (noFingerprint()) {
+            <p class="host-status">Erkennung per Fingerabdruck ist nicht eingerichtet.</p>
+          }
+          <p class="folder-note">Die Erkennung läuft weiter, auch wenn du schon weitermachst.</p>
+        </section>
+
+        <button class="host-btn songs-toggle" type="button" [attr.aria-expanded]="showSongs()" (click)="showSongs.set(!showSongs())">
+          {{ showSongs() ? 'Songliste schließen' : 'Songs prüfen und bearbeiten' }}
+        </button>
+        @if (showSongs() && partyId) {
+          <mv-local-song-list [partyId]="partyId" />
+        }
+      }
+
+      <button class="host-btn large primary continue-btn" type="button" [disabled]="!canContinue()" (click)="continue()">
+        Weiter
+      </button>
+      @if (hasFolder() && !canContinue()) {
+        <p class="folder-note">„Weiter“ geht, sobald mindestens ein Song erkannt ist.</p>
+      }
+    </div>
+  </main>
+</div>

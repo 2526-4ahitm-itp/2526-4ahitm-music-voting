@@ -1,4 +1,4 @@
-import { throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { CreateParty } from './create-party';
 
 describe('CreateParty', () => {
@@ -25,6 +25,14 @@ describe('CreateParty', () => {
     expect(partyService.createParty).toHaveBeenCalledWith('spotify');
     expect(comp.isLoading).toBe(false);
     expect(comp.error).toBe('Party konnte nicht erstellt werden. Bitte versuche es erneut.');
+  });
+
+  it('a local folder party continues with "Musikordner wählen" instead of the Spotify login', () => {
+    partyService.createParty.and.returnValue(of({ id: 'p1', pin: '11111', hostPin: '22222', joinUrl: '' }));
+    comp.provider = 'local';
+    comp.create();
+    expect(partyService.createParty).toHaveBeenCalledWith('local');
+    expect(router.navigate).toHaveBeenCalledWith(['/select-folder']);
   });
 
   it('goBack navigates to host options', () => {

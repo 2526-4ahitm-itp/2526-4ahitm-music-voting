@@ -77,8 +77,20 @@ export class PartyReady implements OnInit, OnDestroy {
     this.stopPolling();
   }
 
-  /** Opens the player for this party in a new window on the same device. */
+  /**
+   * True for a local folder party: the music files exist only on this laptop, so the player
+   * must run here, in this tab, where the chosen folder is still in memory (design D15).
+   */
+  get isLocal(): boolean {
+    return this.partyService.provider$?.getValue() === 'local';
+  }
+
+  /** Opens the player: a new window for Spotify, this tab for a local folder party. */
   openPlayer() {
+    if (this.isLocal) {
+      this.router.navigate(['/startpage'], { queryParams: { partyId: this.partyId } });
+      return;
+    }
     window.open(`/startpage?partyId=${encodeURIComponent(this.partyId ?? '')}`, '_blank');
   }
 

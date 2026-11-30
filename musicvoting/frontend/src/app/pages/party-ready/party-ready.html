@@ -12,9 +12,15 @@
   <main class="host-content ready-content">
     <div class="stage-column">
       <h1 class="stage-heading">Deine Party ist bereit</h1>
-      <p class="stage-lead">
-        Der Player spielt die Musik ab – öffne ihn auf dem Gerät, das am TV hängt.
-      </p>
+      @if (isLocal) {
+        <p class="stage-lead">
+          Der Player spielt die Musik aus deinem Ordner – öffne ihn hier auf diesem Laptop und schließ ihn an den TV an.
+        </p>
+      } @else {
+        <p class="stage-lead">
+          Der Player spielt die Musik ab – öffne ihn auf dem Gerät, das am TV hängt.
+        </p>
+      }
 
       <!-- Polite live region: screen readers hear the switch to "live" without losing focus. -->
       <p class="live-status" [class.is-live]="live" role="status" aria-live="polite">
@@ -36,8 +42,11 @@
           <mv-icon name="tv" [size]="22" /> Player auf diesem Gerät öffnen
         </button>
         <!-- Numbered steps instead of an arrow chain (host spec "Go-Live Step Explains a
-             Separate TV Device"), shared with the dashboard. -->
-        <mv-other-device-steps class="other-device" />
+             Separate TV Device"), shared with the dashboard. A local folder party cannot
+             play on another device: the files are only on this laptop. -->
+        @if (!isLocal) {
+          <mv-other-device-steps class="other-device" />
+        }
       </div>
 
       <section class="pin-block" aria-label="Voting-PIN">

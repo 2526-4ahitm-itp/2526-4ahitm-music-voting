@@ -1,0 +1,59 @@
+/* Page layout only; colours, buttons and lists come from shared/stage.css tokens. */
+.folder-content .stage-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.folder-hint {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+  color: var(--mv-on-stage-muted);
+}
+
+.pick-btn,
+.continue-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+}
+
+.progress-box {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--mv-radius-card);
+  background: var(--mv-stage-tint-1);
+}
+
+.progress-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.counters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.folder-note {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--mv-on-stage-muted);
+}
+
+.songs-toggle {
+  min-height: 48px;
+}

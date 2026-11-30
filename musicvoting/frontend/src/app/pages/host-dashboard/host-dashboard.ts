@@ -162,6 +162,9 @@ export class HostDashboard implements OnInit, OnDestroy {
         } else if (data?.type === 'track-changed') {
           this.loadCurrentPlayback();
           this.loadPlaylist();
+        } else if (data?.type === 'device-updated') {
+          // Local folder party: the TV just became the playback device, so Play is usable now.
+          this.loadCurrentPlayback();
         } else if (data?.type === 'party-ended' && data?.payload?.partyId === this.partyId) {
           this.ngZone.run(() => {
             this.partyService.clearParty();

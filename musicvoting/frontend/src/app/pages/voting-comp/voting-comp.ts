@@ -177,7 +177,10 @@ export class VotingComp implements OnInit, OnDestroy {
         } else if (data?.type === 'queue-updated' || data?.type === 'vote-updated' || data?.type === 'track-changed') {
           // Also refreshes the result states: they are derived from the queue.
           this.loadPlaylist();
-        } else if (data?.type === 'blocklist-updated' && this.searchQuery().trim()) {
+        } else if ((data?.type === 'blocklist-updated' || data?.type === 'local-catalog-updated')
+            && this.searchQuery().trim()) {
+          // local-catalog-updated: a local folder party recognised or corrected songs, so an
+          // open search may find more (local-library spec "Host Corrects Song Details").
           // The host blocked or unblocked something: search again so greyed-out songs, removed
           // banned-artist songs and the hint below the search field are current.
           this.search(this.searchQuery());

@@ -1,0 +1,123 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+/** One file as the TV browser describes it (tags / file name, playable flag, small cover). */
+export interface LocalTrackUpload {
+  fileKey: string;
+  contentHash: string | null;
+  mimeType: string;
+  playable: boolean;
+  durationMs: number | null;
+  artist: string | null;
+  title: string | null;
+  album: string | null;
+  source: 'TAG' | 'FILENAME' | 'UNKNOWN';
+  /** Base64 JPEG thumbnail (max. 200 x 200 px) or null. */
+  cover: string | null;
+}
+
+export interface UploadResult {
+  created: number;
+  updated: number;
+  rejected: number;
+  limitReached: boolean;
+  /** fileKey → track id of every catalogue entry of the party. */
+  tracks: Record<string, string>;
+}
+
+export interface ReattachResult {
+  matched: number;
+  missing: number;
+  unknownFileKeys: string[];
+  tracks: Record<string, string>;
+}
+
+export interface LibraryStatus {
+  total: number;
+  visible: number;
+  unknown: number;
+  problems: number;
+  duplicates: number;
+  fingerprintPending: number;
+  fingerprinted: number;
+  acoustidConfigured: boolean;
+  maxTracks: number;
+  playerReady: boolean;
+}
+
+export type LocalTrackStatus = 'OK' | 'UNKNOWN' | 'UNPLAYABLE' | 'MISSING' | 'DUPLICATE' | 'FAILED';
+
+/** A catalogue entry as the host's song list shows it. */
+export interface HostLocalTrack {
+  id: string;
+  fileKey: string;
+  artist: string | null;
+  title: string | null;
+  album: string | null;
+  source: 'TAG' | 'FILENAME' | 'FINGERPRINT' | 'HOST' | 'UNKNOWN';
+  status: LocalTrackStatus;
+  fingerprintState: 'PENDING' | 'DONE' | 'NO_MATCH' | 'SKIPPED';
+  coverUrl: string | null;
+}
+
+/** What the TV should play after its start click (current song and position). */
+export interface ResumeState {
+  trackId: string;
+  uri: string;
+  positionMs: number;
+  paused: boolean;
+}
+
+/** Why a song is hidden from guests, in the host's words (local-library spec). */
+export const STATUS_REASON: Record<LocalTrackStatus, string | null> = {
+  OK: null,
+  UNKNOWN: 'Unbekannt',
+  UNPLAYABLE: 'In diesem Browser nicht abspielbar',
+  MISSING: 'Datei fehlt',
+  DUPLICATE: 'Doppelt',
+  FAILED: 'Konnte nicht abgespielt werden',
+};
+
+/**
+ * REST client for the catalogue of a local folder party (change add-local-folder-provider).
+ * The host PIN header is added by the app's HTTP interceptor.
+ */
+@Injectable({ providedIn: 'root' })
+export class LocalLibraryApi {
+  private http = inject(HttpClient);
+
+  upload(partyId: string, tracks: LocalTrackUpload[], totalFiles: number): Observable<UploadResult> {
+    return this.http.post<UploadResult>(`/api/party/${partyId}/local/tracks`, { tracks, totalFiles });
+  }
+
+  reattach(partyId: string, fileKeys: string[]): Observable<ReattachResult> {
+    return this.http.post<ReattachResult>(`/api/party/${partyId}/local/reattach`, { fileKeys });
+  }
+
+  sendFingerprints(partyId: string, items: { trackId: string; fingerprint: string; durationSeconds: number }[]):
+    Observable<{ queued: number; configured: boolean }> {
+    return this.http.post<{ queued: number; configured: boolean }>(`/api/party/${partyId}/local/fingerprints`, items);
+  }
+
+  status(partyId: string): Observable<LibraryStatus> {
+    return this.http.get<LibraryStatus>(`/api/party/${partyId}/local/status`);
+  }
+
+  list(partyId: string): Observable<{ tracks: HostLocalTrack[] }> {
+    return this.http.get<{ tracks: HostLocalTrack[] }>(`/api/party/${partyId}/local/tracks`);
+  }
+
+  correct(partyId: string, trackId: string, values: { artist: string; title: string; album: string }):
+    Observable<HostLocalTrack> {
+    return this.http.patch<HostLocalTrack>(`/api/party/${partyId}/local/tracks/${trackId}`, values);
+  }
+
+  playerReady(partyId: string): Observable<{ ready: boolean; current: ResumeState | null }> {
+    return this.http.post<{ ready: boolean; current: ResumeState | null }>(`/api/party/${partyId}/local/player/ready`, {});
+  }
+
+  playbackFailed(partyId: string, trackId: string): Observable<unknown> {
+    return this.http.post(`/api/party/${partyId}/local/playback/failed`, { trackId });
+  }
+}
