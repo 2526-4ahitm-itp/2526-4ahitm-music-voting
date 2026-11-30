@@ -15,6 +15,16 @@ struct BackendConfigurationTests {
         #expect(BackendConfiguration.baseURLString == "http://localhost:8080")
     }
 
+    @Test func imageURLResolvesBackendRelativeCoversAndKeepsAbsoluteOnes() {
+        BackendConfiguration.resetToDefault()
+
+        // Local folder party thumbnail (change add-local-folder-provider)
+        #expect(BackendConfiguration.imageURL("/api/party/p1/local/tracks/t1/cover")?.absoluteString
+                == "http://localhost:8080/api/party/p1/local/tracks/t1/cover")
+        #expect(BackendConfiguration.imageURL("https://i.scdn.co/image/abc")?.absoluteString == "https://i.scdn.co/image/abc")
+        #expect(BackendConfiguration.imageURL("") == nil)
+    }
+
     @Test func normalizedBaseURLStringTrimsWhitespace() {
         #expect(BackendConfiguration.normalizedBaseURLString("  192.168.1.5  ") == "http://192.168.1.5:8080")
     }

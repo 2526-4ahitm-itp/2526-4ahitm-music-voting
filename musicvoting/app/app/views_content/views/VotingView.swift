@@ -267,7 +267,7 @@ private struct VotingRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AsyncImage(url: entry.imageUrl.isEmpty ? nil : URL(string: entry.imageUrl)) { phase in
+            AsyncImage(url: BackendConfiguration.imageURL(entry.imageUrl)) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFill()
                         .frame(width: 52, height: 52)

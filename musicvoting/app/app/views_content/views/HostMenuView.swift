@@ -70,6 +70,34 @@ struct HostMenuView: View {
                             .foregroundStyle(.white)
                             .disabled(isCreating)
 
+                            // Local folder parties need a computer: the music files and the
+                            // folder dialog exist only there (local-library spec
+                            // "iOS Shows Local Folder Parties as Computer-Only").
+                            HStack(spacing: 16) {
+                                Image(systemName: "folder")
+                                    .font(.title2)
+                                    .frame(width: 28, height: 28)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("hostmenu.localFolder")
+                                        .font(.headline)
+                                    Text("hostmenu.localFolderSubtitle")
+                                        .font(.caption)
+                                        .opacity(0.8)
+                                }
+                                Spacer()
+                            }
+                            .padding(20)
+                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 30))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 30)
+                                    .stroke(.white.opacity(0.3), lineWidth: 1)
+                            )
+                            .foregroundStyle(.white)
+                            .opacity(0.5)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(.isStaticText)
+                            .accessibilityValue(Text("hostmenu.localFolderDisabled"))
+
                             // Dashboard öffnen
                             Button {
                                 appState.currentSite = .hostPinEntry

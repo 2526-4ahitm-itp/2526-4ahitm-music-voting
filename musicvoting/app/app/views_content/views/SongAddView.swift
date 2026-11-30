@@ -414,7 +414,7 @@ private struct SearchResultRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AsyncImage(url: track.imageUrl.isEmpty ? nil : URL(string: track.imageUrl)) { phase in
+            AsyncImage(url: BackendConfiguration.imageURL(track.imageUrl)) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFill()
                         .frame(width: 52, height: 52)
