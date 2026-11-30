@@ -245,7 +245,9 @@ public class SpotifyCallbackResource {
                         || "progress".equals(event.type())
                         // the iOS search greys out blocked results and refreshes on a change
                         // (search spec "iOS Search Applies the Party Blocklist Like the Web")
-                        || "blocklist-updated".equals(event.type()))
+                        || "blocklist-updated".equals(event.type())
+                        // iOS guests in a local folder party refresh open searches
+                        || "local-catalog-updated".equals(event.type()))
                         && !iosPartyId.isBlank()
                         && iosPartyId.equals(event.payload().get("partyId"))));
         }
@@ -260,7 +262,14 @@ public class SpotifyCallbackResource {
                         || "track-changed".equals(event.type())
                         || "vote-updated".equals(event.type())
                         || "progress".equals(event.type())
-                        || "blocklist-updated".equals(event.type()))
+                        || "blocklist-updated".equals(event.type())
+                        // local folder parties: TV commands and catalogue changes
+                        // (local-library spec "Local Songs Play on the TV with Unchanged Controls")
+                        || "local-play".equals(event.type())
+                        || "local-pause".equals(event.type())
+                        || "local-resume".equals(event.type())
+                        || "local-catalog-updated".equals(event.type())
+                        || "device-updated".equals(event.type()))
                         && !webPartyId.isBlank()
                         && webPartyId.equals(event.payload().get("partyId"))));
         }

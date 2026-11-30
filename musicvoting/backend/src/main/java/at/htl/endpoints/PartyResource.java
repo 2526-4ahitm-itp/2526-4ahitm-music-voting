@@ -49,7 +49,7 @@ public class PartyResource {
             providerKind = ProviderKind.valueOf(body.get("provider").toUpperCase());
         } catch (IllegalArgumentException e) {
             return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(Map.of("error", "Invalid provider: must be 'spotify' or 'youtube'")).build();
+                    .entity(Map.of("error", "Invalid provider: must be 'spotify', 'youtube' or 'local'")).build();
         }
 
         String[] pins = generatePinPair();
@@ -144,6 +144,8 @@ public class PartyResource {
         var result = new LinkedHashMap<String, String>();
         result.put("id", entity.id);
         result.put("pin", entity.pin);
+        // Lets the TV player and the host views pick the Spotify or the local folder path.
+        result.put("provider", entity.providerKind == null ? null : entity.providerKind.toLowerCase(java.util.Locale.ROOT));
         if (entity.hostPin != null) {
             result.put("hostPin", entity.hostPin);
         }

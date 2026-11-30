@@ -8,6 +8,7 @@ import at.htl.endpoints.LoginEvent;
 import at.htl.endpoints.LoginEventBus;
 import at.htl.provider.MusicProvider;
 import at.htl.service.BlocklistService;
+import at.htl.service.QueueQueries;
 import at.htl.service.PartyService;
 import at.htl.service.SpotifyApiErrors;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -61,6 +62,9 @@ public class SpotifyMusicProvider implements MusicProvider {
 
     @Inject
     BlocklistService blocklistService;
+
+    @Inject
+    QueueQueries queueQueries;
 
     @ConfigProperty(name = "spotify.client.id")
     String clientId;
@@ -379,16 +383,11 @@ public class SpotifyMusicProvider implements MusicProvider {
     @Transactional
     public Response addTracksToPlaylist(Party party, List<String> uris) {
         try {
-            PartyEntity pe = PartyEntity.findById(party.id().value());
-            UUID currentEntryId = pe != null ? pe.currentlyPlayingEntryId : null;
             BlocklistService.Blocklist blocklist = blocklistService.load(party.id().value());
             for (String uri : uris) {
                 // Only block if the song is already *waiting* in the queue. The currently playing
                 // song is excluded, so a song that is (or was just) playing can be queued again.
-                long waiting = currentEntryId == null
-                        ? QueueEntry.count("partyId = ?1 AND trackUri = ?2", party.id().value(), uri)
-                        : QueueEntry.count("partyId = ?1 AND trackUri = ?2 AND id <> ?3", party.id().value(), uri, currentEntryId);
-                if (waiting > 0) {
+                if (queueQueries.isWaiting(party.id().value(), uri)) {
                     return Response.status(Response.Status.CONFLICT)
                             .entity(Map.of("error", "Song ist schon in der Warteschlange."))
                             .type(MediaType.APPLICATION_JSON)
@@ -433,20 +432,7 @@ public class SpotifyMusicProvider implements MusicProvider {
     @Transactional
     public Response removeTrack(Party party, String uri) {
         try {
-            // Never delete the currently playing entry here — only the waiting copy/copies — so
-            // removing a re-queued song from the list doesn't cut off the song that's playing.
-            PartyEntity pe = PartyEntity.findById(party.id().value());
-            UUID currentEntryId = pe != null ? pe.currentlyPlayingEntryId : null;
-            long deleted = currentEntryId == null
-                    ? QueueEntry.delete("partyId = ?1 AND trackUri = ?2", party.id().value(), uri)
-                    : QueueEntry.delete("partyId = ?1 AND trackUri = ?2 AND id <> ?3", party.id().value(), uri, currentEntryId);
-            if (deleted == 0) {
-                return Response.status(Response.Status.NOT_FOUND)
-                        .entity(Map.of("error", "Song nicht in der Warteschlange."))
-                        .type(MediaType.APPLICATION_JSON)
-                        .build();
-            }
-            return Response.ok(Map.of("status", "removed")).build();
+            return queueQueries.removeWaiting(party.id().value(), uri);
         } catch (Exception e) {
             return propagateOrUnexpected("Das Entfernen des Songs aus der Playlist", e);
         }
@@ -458,35 +444,7 @@ public class SpotifyMusicProvider implements MusicProvider {
     public List<Map<String, Object>> getQueue(Party party) {
         try {
             backfillMissingImageUrls(party);
-
-            List<Object[]> rows = em.createNativeQuery(
-                    "SELECT qe.id, qe.track_uri, qe.track_name, qe.artist_name, qe.album_name, " +
-                    "qe.image_url, qe.duration_ms, COUNT(v.id) AS like_count, " +
-                    "COALESCE(p.currently_playing_entry_id = qe.id, FALSE) AS is_currently_playing " +
-                    "FROM queue_entry qe " +
-                    "LEFT JOIN vote v ON v.queue_entry_id = qe.id " +
-                    "LEFT JOIN party p ON p.id = qe.party_id " +
-                    "WHERE qe.party_id = :partyId " +
-                    "GROUP BY qe.id, p.currently_playing_entry_id " +
-                    "ORDER BY COALESCE(p.currently_playing_entry_id = qe.id, FALSE) DESC, qe.autofilled ASC, COUNT(v.id) DESC, qe.added_at ASC"
-            ).setParameter("partyId", party.id().value()).getResultList();
-
-            return rows.stream().map(row -> {
-                Map<String, Object> entry = new HashMap<>();
-                entry.put("id", row[0].toString());
-                entry.put("uri", row[1]);
-                entry.put("name", row[2]);
-                entry.put("artists", List.of(Map.of("name", row[3] != null ? row[3] : "")));
-                entry.put("album", Map.of(
-                        "name", row[4] != null ? row[4] : "",
-                        "images", row[5] != null ? List.of(Map.of("url", row[5])) : List.of()
-                ));
-                entry.put("duration_ms", row[6]);
-                entry.put("likeCount", ((Number) row[7]).longValue());
-                entry.put("isCurrentlyPlaying", Boolean.TRUE.equals(row[8]));
-                return entry;
-            }).toList();
-
+            return queueQueries.queue(party.id().value());
         } catch (Exception e) {
             if (e instanceof WebApplicationException wae) throw wae;
             throw new WebApplicationException(SpotifyApiErrors.unexpectedError("Das Laden der Warteschlange", e));
@@ -499,39 +457,7 @@ public class SpotifyMusicProvider implements MusicProvider {
     public List<Map<String, Object>> getQueueForDevice(Party party, String deviceId) {
         try {
             backfillMissingImageUrls(party);
-
-            List<Object[]> rows = em.createNativeQuery(
-                    "SELECT qe.id, qe.track_uri, qe.track_name, qe.artist_name, qe.album_name, " +
-                    "qe.image_url, qe.duration_ms, COUNT(v.id) AS like_count, " +
-                    "COUNT(CASE WHEN v.device_id = :deviceId THEN 1 END) > 0 AS has_voted, " +
-                    "COALESCE(p.currently_playing_entry_id = qe.id, FALSE) AS is_currently_playing " +
-                    "FROM queue_entry qe " +
-                    "LEFT JOIN vote v ON v.queue_entry_id = qe.id " +
-                    "LEFT JOIN party p ON p.id = qe.party_id " +
-                    "WHERE qe.party_id = :partyId " +
-                    "GROUP BY qe.id, p.currently_playing_entry_id " +
-                    "ORDER BY COALESCE(p.currently_playing_entry_id = qe.id, FALSE) DESC, qe.autofilled ASC, COUNT(v.id) DESC, qe.added_at ASC"
-            ).setParameter("partyId", party.id().value())
-             .setParameter("deviceId", deviceId)
-             .getResultList();
-
-            return rows.stream().map(row -> {
-                Map<String, Object> entry = new HashMap<>();
-                entry.put("id", row[0].toString());
-                entry.put("uri", row[1]);
-                entry.put("name", row[2]);
-                entry.put("artists", List.of(Map.of("name", row[3] != null ? row[3] : "")));
-                entry.put("album", Map.of(
-                        "name", row[4] != null ? row[4] : "",
-                        "images", row[5] != null ? List.of(Map.of("url", row[5])) : List.of()
-                ));
-                entry.put("duration_ms", row[6]);
-                entry.put("likeCount", ((Number) row[7]).longValue());
-                entry.put("hasVoted", Boolean.TRUE.equals(row[8]));
-                entry.put("isCurrentlyPlaying", Boolean.TRUE.equals(row[9]));
-                return entry;
-            }).toList();
-
+            return queueQueries.queueForDevice(party.id().value(), deviceId);
         } catch (Exception e) {
             if (e instanceof WebApplicationException wae) throw wae;
             throw new WebApplicationException(SpotifyApiErrors.unexpectedError("Das Laden der Warteschlange", e));
@@ -918,17 +844,7 @@ public class SpotifyMusicProvider implements MusicProvider {
      * model — the same source {@code /track/current} reports.
      */
     private long currentPlaybackPositionMs(Party party) {
-        PartyEntity pe = PartyEntity.findById(party.id().value());
-        if (pe == null) {
-            return 0;
-        }
-        if (pe.pausedPositionMs != null) {
-            return Math.max(0, pe.pausedPositionMs);
-        }
-        if (pe.playbackStartedAt != null) {
-            return Math.max(0, Duration.between(pe.playbackStartedAt, OffsetDateTime.now()).toMillis());
-        }
-        return 0;
+        return queueQueries.currentPositionMs(party.id().value());
     }
 
     @Override
@@ -970,58 +886,11 @@ public class SpotifyMusicProvider implements MusicProvider {
     @Transactional
     public Response getCurrentPlayback(Party party) {
         try {
-            PartyEntity partyEntity = PartyEntity.findById(party.id().value());
-            if (partyEntity != null && partyEntity.currentlyPlayingEntryId != null) {
-                List<Object[]> rows = em.createNativeQuery(
-                        "SELECT qe.id, qe.track_uri, qe.track_name, qe.artist_name, qe.album_name, " +
-                        "qe.image_url, qe.duration_ms, COUNT(v.id) AS like_count " +
-                        "FROM queue_entry qe " +
-                        "LEFT JOIN vote v ON v.queue_entry_id = qe.id " +
-                        "WHERE qe.id = :id " +
-                        "GROUP BY qe.id"
-                ).setParameter("id", partyEntity.currentlyPlayingEntryId).getResultList();
-
-                if (!rows.isEmpty()) {
-                    Object[] row = rows.get(0);
-                    Map<String, Object> trackPayload = new HashMap<>();
-                    trackPayload.put("id", row[0].toString());
-                    trackPayload.put("uri", row[1]);
-                    trackPayload.put("name", row[2]);
-                    trackPayload.put("artists", List.of(Map.of("name", row[3] != null ? row[3] : "")));
-                    trackPayload.put("album", Map.of(
-                            "name", row[4] != null ? row[4] : "",
-                            "images", row[5] != null ? List.of(Map.of("url", row[5])) : List.of()
-                    ));
-                    trackPayload.put("duration_ms", row[6]);
-                    trackPayload.put("likeCount", ((Number) row[7]).longValue());
-
-                    Boolean cached = party.getSpotifyCredentials().getLastPlaybackActive();
-                    boolean isPlaying = cached != null ? cached
-                            : (partyEntity.playbackStartedAt != null && partyEntity.pausedPositionMs == null);
-
-                    int progressMs = 0;
-                    if (partyEntity.pausedPositionMs != null) {
-                        progressMs = partyEntity.pausedPositionMs.intValue();
-                    } else if (partyEntity.playbackStartedAt != null) {
-                        long elapsed = Duration.between(partyEntity.playbackStartedAt, OffsetDateTime.now()).toMillis();
-                        if (row[6] instanceof Number dur) {
-                            elapsed = Math.min(elapsed, dur.longValue());
-                        }
-                        progressMs = (int) elapsed;
-                    }
-
-                    Map<String, Object> payload = new HashMap<>();
-                    payload.put("isPlaying", isPlaying);
-                    payload.put("progressMs", progressMs);
-                    payload.put("track", trackPayload);
-                    if (isPlaying && partyEntity.playbackStartedAt != null) {
-                        payload.put("playbackStartedAt", partyEntity.playbackStartedAt.toInstant().toString());
-                    }
-                    return Response.ok(payload).build();
-                }
-            }
-
-            return Response.ok(Map.of("isPlaying", false, "progressMs", 0)).build();
+            Map<String, Object> payload = queueQueries.currentPlayback(
+                    party.id().value(), party.getSpotifyCredentials().getLastPlaybackActive());
+            return payload != null
+                    ? Response.ok(payload).build()
+                    : Response.ok(Map.of("isPlaying", false, "progressMs", 0)).build();
         } catch (Exception e) {
             return propagateOrUnexpected("Das Laden der aktuellen Wiedergabe", e);
         }
@@ -1031,40 +900,7 @@ public class SpotifyMusicProvider implements MusicProvider {
     @Transactional
     public Response toggleVote(Party party, String trackUri, String deviceId) {
         try {
-            // If the same URI is both playing and queued, vote on the waiting copy (the one
-            // shown in the queue), falling back to any match.
-            PartyEntity pe = PartyEntity.findById(party.id().value());
-            UUID currentEntryId = pe != null ? pe.currentlyPlayingEntryId : null;
-            QueueEntry entry = currentEntryId == null ? null
-                    : QueueEntry.find("partyId = ?1 AND trackUri = ?2 AND id <> ?3",
-                        party.id().value(), trackUri, currentEntryId).firstResult();
-            if (entry == null) {
-                entry = QueueEntry.find("partyId = ?1 AND trackUri = ?2",
-                        party.id().value(), trackUri).firstResult();
-            }
-            if (entry == null) {
-                return Response.status(Response.Status.NOT_FOUND)
-                        .entity(Map.of("error", "Song nicht in der Warteschlange."))
-                        .type(MediaType.APPLICATION_JSON)
-                        .build();
-            }
-
-            Vote existing = Vote.find("queueEntry = ?1 AND deviceId = ?2", entry, deviceId).firstResult();
-            boolean liked;
-            if (existing != null) {
-                existing.delete();
-                liked = false;
-            } else {
-                Vote vote = new Vote();
-                vote.queueEntry = entry;
-                vote.deviceId = deviceId;
-                vote.votedAt = OffsetDateTime.now();
-                vote.persist();
-                liked = true;
-            }
-
-            long likeCount = Vote.count("queueEntry", entry);
-            return Response.ok(Map.of("liked", liked, "likeCount", likeCount)).build();
+            return queueQueries.toggleVote(party.id().value(), trackUri, deviceId);
         } catch (Exception e) {
             return propagateOrUnexpected("Das Abstimmen", e);
         }
