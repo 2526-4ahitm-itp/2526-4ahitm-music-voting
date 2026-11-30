@@ -8,6 +8,8 @@ import { CodeInput } from './pages/code-input/code-input';
 import { CreateParty } from './pages/create-party/create-party';
 import { SelectPlaylist } from './pages/select-playlist/select-playlist';
 import { SelectBlocklist } from './pages/select-blocklist/select-blocklist';
+import { SelectFolder } from './pages/select-folder/select-folder';
+import { HostSongs } from './pages/host-songs/host-songs';
 import { PartyReady } from './pages/party-ready/party-ready';
 import { hostGuard } from './host.guard';
 import { guestGuard } from './guest.guard';
@@ -52,6 +54,14 @@ export const routes: Routes = [
   },
 
   {
+    // Local folder parties: first setup step instead of Spotify login and playlist
+    // (local-library spec "Host Chooses a Music Folder During Setup").
+    path: 'select-folder',
+    component: SelectFolder,
+    canActivate: [hostGuard],
+    title: 'Musikordner - MusicVoting'
+  },
+  {
     // Host setup step right after the default-playlist picker.
     path: 'select-blocklist',
     component: SelectBlocklist,
@@ -81,6 +91,13 @@ export const routes: Routes = [
     title: 'Player - MusicVoting'
   },
 
+  {
+    // Local folder parties: correct recognised songs from the host menu.
+    path: 'songs',
+    component: HostSongs,
+    canActivate: [hostGuard],
+    title: 'Songs bearbeiten - MusicVoting'
+  },
   {
     path: 'dashboard',
     component: HostDashboard,

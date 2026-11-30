@@ -14,6 +14,8 @@ export interface PartyDetailsResponse {
   id: string;
   pin: string;
   hostPin?: string;
+  /** 'spotify' or 'local' (change add-local-folder-provider). */
+  provider?: string;
 }
 
 export interface HostJoinResponse {
@@ -58,6 +60,7 @@ export class PartyService {
   private readonly PIN_KEY       = 'mv_party_pin';
   private readonly HOST_PIN_KEY  = 'mv_party_host_pin';
   private readonly DEVICE_ID_KEY = 'mv_device_id';
+  private readonly PROVIDER_KEY  = 'mv_party_provider';
 
   private http       = inject(HttpClient);
   private platformId = inject(PLATFORM_ID);
@@ -65,6 +68,8 @@ export class PartyService {
   readonly partyId$ = new BehaviorSubject<string | null>(this.readStorage(this.ID_KEY));
   readonly pin$     = new BehaviorSubject<string | null>(this.readStorage(this.PIN_KEY));
   readonly hostPin$ = new BehaviorSubject<string | null>(this.readStorage(this.HOST_PIN_KEY));
+  /** 'spotify' or 'local' (change add-local-folder-provider); null until known. */
+  readonly provider$ = new BehaviorSubject<string | null>(this.readStorage(this.PROVIDER_KEY));
 
   get currentPartyId(): string | null { return this.partyId$.getValue(); }
   get currentPin(): string | null     { return this.pin$.getValue(); }
@@ -94,8 +99,15 @@ export class PartyService {
         this.writeStorage(this.ID_KEY, res.id);
         this.writeStorage(this.PIN_KEY, res.pin);
         this.writeStorage(this.HOST_PIN_KEY, res.hostPin);
+        this.setProvider(provider);
       })
     );
+  }
+
+  private setProvider(provider: string | null | undefined): void {
+    if (!provider) return;
+    this.provider$.next(provider);
+    this.writeStorage(this.PROVIDER_KEY, provider);
   }
 
   resolvePin(pin: string): Observable<{ id: string }> {
@@ -127,6 +139,7 @@ export class PartyService {
       tap(res => {
         this.pin$.next(res.pin);
         this.writeStorage(this.PIN_KEY, res.pin);
+        this.setProvider(res.provider);
         if (res.hostPin) {
           this.hostPin$.next(res.hostPin);
           this.writeStorage(this.HOST_PIN_KEY, res.hostPin);
@@ -176,9 +189,11 @@ export class PartyService {
     this.partyId$.next(null);
     this.pin$.next(null);
     this.hostPin$.next(null);
+    this.provider$.next(null);
     this.removeStorage(this.ID_KEY);
     this.removeStorage(this.PIN_KEY);
     this.removeStorage(this.HOST_PIN_KEY);
+    this.removeStorage(this.PROVIDER_KEY);
   }
 
   private readCookie(key: string): string | null {

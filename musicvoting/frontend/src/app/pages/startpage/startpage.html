@@ -18,6 +18,32 @@
     }
   </div>
 
+  <!-- Local folder party: a click on the TV only when needed (local-library spec "Music of a
+       Local Party Starts from the Dashboard"): after a reload to reattach the folder, or when the
+       browser blocks sound. Normally the TV is ready by itself and the host presses Play. -->
+  @if (isLocal && localStep !== 'none') {
+    <section class="local-start" aria-labelledby="local-start-title">
+      @if (localStep === 'choose') {
+        <h2 id="local-start-title" class="local-start-title">Musikordner erneut wählen</h2>
+        <p class="local-start-text">Wähle denselben Ordner wie beim Einrichten. Die Songs sind sofort wieder da.</p>
+      } @else if (localStep === 'allow') {
+        <h2 id="local-start-title" class="local-start-title">Zugriff auf den Musikordner erlauben</h2>
+        <p class="local-start-text">Der Browser fragt einmal nach, ob MusicVoting den Ordner lesen darf.</p>
+      } @else {
+        <h2 id="local-start-title" class="local-start-title">Musik freigeben</h2>
+        <p class="local-start-text">Dieser Browser spielt erst nach einem Klick hier Musik ab. Danach startest du die Musik wie gewohnt im Dashboard.</p>
+      }
+      <button class="local-start-btn" type="button" [disabled]="localBusy" (click)="startLocal()">
+        {{ localStep === 'choose' ? 'Musikordner erneut wählen' : localStep === 'allow' ? 'Zugriff erlauben' : 'Party starten' }}
+      </button>
+      <div role="alert">
+        @if (localError) {
+          <p class="local-start-error">{{ localError }}</p>
+        }
+      </div>
+    </section>
+  }
+
   <section class="now" aria-label="Läuft gerade">
     <mv-cover class="now-cover" size="large" [eager]="true" [images]="currentTrack?.album?.images" />
 

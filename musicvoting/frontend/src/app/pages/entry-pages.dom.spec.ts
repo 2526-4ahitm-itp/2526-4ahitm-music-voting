@@ -147,6 +147,12 @@ describe('Entry and setup pages in stage look (DOM)', () => {
     expect(youtube.disabled).toBe(true);
     expect(root.textContent).toContain('YouTube (bald verfügbar)');
     expect(root.textContent).not.toContain('Amazon');
+    // change add-local-folder-provider: the local folder is a selectable second source
+    const local = root.querySelector<HTMLInputElement>('input[value="local"]')!;
+    expect(local.disabled).toBe(false);
+    expect(root.textContent).toContain('Lokaler Ordner');
+    expect(root.textContent).toContain('Musik von deinem Computer – ohne Spotify.');
+    expect(root.querySelectorAll('input[name="provider"]').length).toBe(3);
     expect(root.querySelector('[style*="!important"]')).toBeNull();
     fixture.destroy();
   });

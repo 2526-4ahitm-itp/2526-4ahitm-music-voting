@@ -21,11 +21,21 @@
         <legend class="providers-legend">Musikanbieter</legend>
 
         <label class="provider">
-          <input type="radio" name="provider" value="spotify" checked />
+          <input type="radio" name="provider" value="spotify" [checked]="provider === 'spotify'" (change)="provider = 'spotify'" />
           <span class="provider-icon"><mv-icon name="music" [size]="24" /></span>
           <span class="provider-text">
             <strong>Spotify</strong>
             <small>Du brauchst Spotify Premium.</small>
+          </span>
+        </label>
+
+        <!-- Music files from the host's computer (change add-local-folder-provider). -->
+        <label class="provider">
+          <input type="radio" name="provider" value="local" [checked]="provider === 'local'" (change)="provider = 'local'" />
+          <span class="provider-icon"><mv-icon name="folder-open" [size]="24" /></span>
+          <span class="provider-text">
+            <strong>Lokaler Ordner</strong>
+            <small>Musik von deinem Computer – ohne Spotify.</small>
           </span>
         </label>
 

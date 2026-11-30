@@ -5,7 +5,7 @@ import { PartyService } from '../services/party.service';
 import { MvIcon, MvIconName } from './mv-icon';
 
 /** Pages the host menu can mark as current. */
-export type HostMenuPage = 'dashboard' | 'blocklist';
+export type HostMenuPage = 'dashboard' | 'blocklist' | 'songs';
 
 interface MenuEntry {
   page: HostMenuPage;
@@ -244,7 +244,7 @@ export class MvHostMenu {
   /** Entries are computed on access so the blocklist link carries the current party id. */
   entries(): MenuEntry[] {
     const partyId = this.party.currentPartyId;
-    return [
+    const entries: MenuEntry[] = [
       { page: 'dashboard', label: 'Dashboard', icon: 'list-music', link: '/dashboard' },
       {
         page: 'blocklist',
@@ -254,6 +254,12 @@ export class MvHostMenu {
         query: partyId ? { partyId, mode: 'edit' } : { mode: 'edit' },
       },
     ];
+    // Local folder parties: correct the recognised songs during the party
+    // (local-library spec "Host Corrects Song Details for the Party").
+    if (this.party.provider$?.getValue() === 'local') {
+      entries.push({ page: 'songs', label: 'Songs bearbeiten', icon: 'pencil', link: '/songs' });
+    }
+    return entries;
   }
 
   private readonly injector = inject(Injector);

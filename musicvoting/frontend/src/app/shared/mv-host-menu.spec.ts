@@ -169,4 +169,18 @@ describe('MvHostMenu', () => {
       expect(mediaListener).toBeNull();
     });
   });
+
+  it('local folder parties get the "Songs bearbeiten" entry, Spotify parties do not', () => {
+    const party = TestBed.inject(PartyService);
+    party.provider$.next('spotify');
+    let fixture = create();
+    expect(fixture.nativeElement.textContent).not.toContain('Songs bearbeiten');
+    fixture.destroy();
+
+    party.provider$.next('local');
+    fixture = create();
+    expect(fixture.nativeElement.textContent).toContain('Songs bearbeiten');
+    fixture.destroy();
+    party.provider$.next(null);
+  });
 });

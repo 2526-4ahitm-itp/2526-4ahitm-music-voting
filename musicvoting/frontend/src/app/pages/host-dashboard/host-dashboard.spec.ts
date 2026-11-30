@@ -508,6 +508,16 @@ describe('HostDashboard', () => {
       expect(http.get).toHaveBeenCalledWith('/api/party/party-1/track/current');
     });
 
+    it('reloads the device state when the TV of a local party becomes ready', () => {
+      comp.partyId = 'party-1';
+      http.get.and.returnValue(of({ deviceActive: true }));
+      (comp as any).startPartyEndedStream();
+
+      (comp as any).sseSource.onmessage({ data: JSON.stringify({ type: 'device-updated' }) });
+
+      expect(http.get).toHaveBeenCalledWith('/api/party/party-1/track/current');
+    });
+
     it('mirrors a progress event', () => {
       comp.partyId = 'party-1';
       (comp as any).startPartyEndedStream();
