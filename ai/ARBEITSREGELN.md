@@ -37,7 +37,7 @@ Gelten für das gesamte Team und für Claude (wird über `CLAUDE.md` eingebunden
 - Alle Commits folgen **Conventional Commits** (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`, … optional mit Scope, z. B. `feat(frontend): …`).
   Siehe `hugo/content/project/convetional-commits-cheatsheet.md`.
 - Regelmäßig committen: nach jedem abgeschlossenen, sinnvollen Arbeitsschritt einen Commit vorschlagen (und nach Zustimmung durchführen).
-- **Ausnahme Ralph-Loop** _(Team-Zustimmung von Miriam und Marlies noch ausständig)_: Auf einem Branch `ralph/<change>` darf der Loop (`script/ralph.sh`) nach jedem erledigten Task **lokal** committen, ohne nachzufragen. Er pusht **nie**. Push und Merge des `ralph/<change>`-Branches erfolgen erst nach Review und Nachfrage. Bis zur Zustimmung läuft der Loop mit `RALPH_NO_COMMIT=1`.
+- **Ausnahme Ralph-Loop** _(vom Team beschlossen am 2026-12-01)_: Auf einem Branch `ralph/<change>` darf der Loop (`script/ralph.sh`) nach jedem erledigten Task **lokal** committen, ohne nachzufragen. Er pusht **nie**. Push und Merge des `ralph/<change>`-Branches erfolgen erst nach Review und Nachfrage. Mit `RALPH_NO_COMMIT=1` lässt sich das Committen für einen Lauf abschalten.
 
 ## 6. Projektpräsentation (`hugo/content/slides/index.md`)
 
