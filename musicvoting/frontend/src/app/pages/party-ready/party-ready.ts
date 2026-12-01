@@ -78,20 +78,25 @@ export class PartyReady implements OnInit, OnDestroy {
   }
 
   /**
-   * True for a local folder party: the music files exist only on this laptop, so the player
-   * must run here, in this tab, where the chosen folder is still in memory (design D15).
+   * True for a local folder party: the music files exist only on this laptop, so the page
+   * hides the instructions for a separate TV device and explains that the player runs here.
    */
   get isLocal(): boolean {
     return this.partyService.provider$?.getValue() === 'local';
   }
 
-  /** Opens the player: a new window for Spotify, this tab for a local folder party. */
+  /**
+   * Opens the player in this tab and the dashboard in a new tab, for every provider, so player
+   * and dashboard are separate tabs (host spec "Opening the Player Also Opens the Dashboard").
+   * The player stays here because in a local folder party only this tab can read the chosen
+   * folder (Firefox and Safari would ask for it again, Chrome and Edge for access), and this
+   * tab may already play sound; Spotify follows the same flow so hosts learn it once.
+   * `window.open` runs first, still inside the click, so pop-up blockers allow it; if it is
+   * blocked anyway, the player opens all the same.
+   */
   openPlayer() {
-    if (this.isLocal) {
-      this.router.navigate(['/startpage'], { queryParams: { partyId: this.partyId } });
-      return;
-    }
-    window.open(`/startpage?partyId=${encodeURIComponent(this.partyId ?? '')}`, '_blank');
+    window.open(`/dashboard?partyId=${encodeURIComponent(this.partyId ?? '')}`, '_blank');
+    this.router.navigate(['/startpage'], { queryParams: { partyId: this.partyId } });
   }
 
   goToDashboard() {

@@ -3,7 +3,7 @@ import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ActivatedRoute, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { PartyReady } from './party-ready';
 import { PartyService } from '../../services/party.service';
 
@@ -145,13 +145,27 @@ describe('PartyReady', () => {
     }
   });
 
-  it('"Player auf diesem Gerät öffnen" opens the player for this party in a new window', async () => {
-    const open = spyOn(window, 'open');
+  // host spec "Opening the Player Also Opens the Dashboard" (change open-dashboard-with-player).
+  for (const provider of ['spotify', 'local']) {
+    it(`${provider} party: the player opens in this tab and the dashboard in a new tab`, async () => {
+      partyService.provider$ = new BehaviorSubject(provider);
+      const open = spyOn(window, 'open').and.returnValue({} as Window);
+      const fixture = await create(true);
+
+      (fixture.nativeElement.querySelector('.open-player-btn') as HTMLButtonElement).click();
+
+      expect(open).toHaveBeenCalledOnceWith('/dashboard?partyId=party-x', '_blank');
+      expect(router.navigate).toHaveBeenCalledWith(['/startpage'], { queryParams: { partyId: 'party-x' } });
+    });
+  }
+
+  it('a blocked new tab still opens the player', async () => {
+    spyOn(window, 'open').and.returnValue(null);
     const fixture = await create(true);
 
     (fixture.nativeElement.querySelector('.open-player-btn') as HTMLButtonElement).click();
 
-    expect(open).toHaveBeenCalledWith('/startpage?partyId=party-x', '_blank');
+    expect(router.navigate).toHaveBeenCalledWith(['/startpage'], { queryParams: { partyId: 'party-x' } });
   });
 
   it('"Zum Dashboard" navigates to the host dashboard', async () => {
