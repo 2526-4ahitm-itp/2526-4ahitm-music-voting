@@ -55,7 +55,40 @@ public class LocalMusicProvider implements MusicProvider {
         List<LocalTrack> tracks = query == null || query.isBlank()
                 ? library.randomVisible(partyId, 10)
                 : library.visible(partyId, query, 25);
-        BlocklistService.Blocklist blocklist = blocklistService.load(partyId);
+        return toResult(party, tracks, query, guest, true);
+    }
+
+    /** Max. songs shown as suggestions (search spec "Focused Empty Search Field Shows Suggestions"). */
+    static final int SUGGESTION_LIMIT = 10;
+
+    /**
+     * Random guest-visible folder songs that are not in the queue (design D2). The random pick
+     * is larger than the limit so that queued songs can be dropped and still 10 remain. Random
+     * on every call: tapping into the field again shows other songs, which helps guests browse
+     * a folder they do not know. No {@code hiddenHint}: the guest did not search for anything.
+     */
+    @Override
+    public Map<String, Object> suggestTracks(Party party, boolean guest) {
+        String partyId = party.id().value();
+        Set<String> queued = queueQueries.queuedUris(partyId);
+        List<LocalTrack> tracks = library.randomVisible(partyId, SUGGESTION_LIMIT + queued.size()).stream()
+                .filter(t -> !queued.contains(t.uri()))
+                .limit(SUGGESTION_LIMIT)
+                .toList();
+        return toResult(party, tracks, "", guest, false);
+    }
+
+    /**
+     * Search-shaped result with the party blocklist applied (search spec "Blocklisted Search
+     * Results Cannot Be Added"): for guests, songs by a banned artist are removed; every other
+     * blocked song stays and is flagged {@code blocked}. Shared by search and suggestions so
+     * both treat the blocklist the same way.
+     *
+     * @param withHint add the guest {@code hiddenHint} (search only)
+     */
+    private Map<String, Object> toResult(Party party, List<LocalTrack> tracks, String query,
+                                         boolean guest, boolean withHint) {
+        BlocklistService.Blocklist blocklist = blocklistService.load(party.id().value());
         List<Object> items = new ArrayList<>();
         boolean removedAny = false;
         boolean queryIsBannedArtist = blocklist.isBannedArtistName(query);
@@ -76,7 +109,7 @@ public class LocalMusicProvider implements MusicProvider {
         }
         Map<String, Object> json = new HashMap<>();
         json.put("tracks", new HashMap<>(Map.of("items", items)));
-        if (guest) {
+        if (guest && withHint) {
             json.put("hiddenHint", queryIsBannedArtist ? HIDDEN_HINT_ARTIST : removedAny ? HIDDEN_HINT_SOME : null);
         }
         return json;

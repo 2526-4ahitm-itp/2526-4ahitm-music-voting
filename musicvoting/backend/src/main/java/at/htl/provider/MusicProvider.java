@@ -48,6 +48,18 @@ public interface MusicProvider {
     default void refillQueue(Party party) { }
 
     /**
+     * Up to 10 songs to suggest when the empty search field gets the focus (search spec
+     * "Focused Empty Search Field Shows Suggestions"). Same JSON shape as
+     * {@link #searchTracks}; queued songs are left out and the blocklist applies like in the
+     * search. Providers without suggestions return an empty list.
+     *
+     * @param guest true for the web guest page: songs by a banned artist are removed
+     */
+    default Map<String, Object> suggestTracks(Party party, boolean guest) {
+        return Map.of("tracks", Map.of("items", List.of()));
+    }
+
+    /**
      * Artist search for the host's blocklist setup page. Each result is
      * {@code {id, name, imageUrl}}. Empty for providers without artist search.
      */

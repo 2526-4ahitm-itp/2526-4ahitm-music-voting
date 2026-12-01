@@ -34,6 +34,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -1083,22 +1084,10 @@ public class SpotifyMusicProvider implements MusicProvider {
                 return; // real songs still queued — no filler needed
             }
 
-            // Without a default playlist the chain starts directly at similar songs. The system never
-            // creates playlists in the host's account (provider spec "System Does Not Create or
-            // Modify Playlists in the Host's Account").
-            String defaultPlaylistId = party.defaultPlaylistId();
-
-            // One shared fall-through chain, asked lazily in this order. A source only counts if it
-            // has a song not yet played in this party (playback spec "Auto-Refill Prefers Songs Not
-            // Yet Played"), so an exhausted default playlist hands over instead of looping. The
-            // broad search at the end practically always has something new.
-            List<Supplier<List<String>>> sources = List.of(
-                    () -> defaultPlaylistId == null || defaultPlaylistId.isBlank()
-                            ? List.of() : getPlaylistTrackUris(party, defaultPlaylistId),
-                    () -> getSimilarTrackUris(party, currentSeedTrackId(pe)),
-                    () -> getPlaylistTrackUris(party, topChartsPlaylistId.orElse(null)),
-                    () -> getArtistSearchUris(party, currentTrackArtistName(pe)),
-                    () -> getBroadSearchUris(party));
+            // A source only counts if it has a song not yet played in this party (playback spec
+            // "Auto-Refill Prefers Songs Not Yet Played"), so an exhausted default playlist hands
+            // over instead of looping.
+            List<Supplier<List<String>>> sources = refillSources(party, pe);
 
             Set<String> alreadyQueued = QueueEntry.<QueueEntry>list("partyId", party.id().value())
                     .stream().map(e -> e.trackUri).collect(Collectors.toSet());
@@ -1139,6 +1128,160 @@ public class SpotifyMusicProvider implements MusicProvider {
         } catch (Exception ignored) {
             // Auto-refill is best-effort; never break the advance/start flow.
         }
+    }
+
+    /**
+     * The refill's fall-through chain, asked lazily in this order: default playlist, similar
+     * songs (top tracks of the artists guests added), Top-Charts playlist, search by the
+     * current artist, broad search. Without a default playlist the chain starts directly at
+     * similar songs; the system never creates playlists in the host's account (provider spec
+     * "System Does Not Create or Modify Playlists in the Host's Account"). The broad search at
+     * the end practically always has something. Shared by the refill and the suggestions
+     * (add-search-suggestions design D3), so both draw from the same sources.
+     *
+     * @param pe the party row, or null if it is missing (then nothing is playing)
+     */
+    private List<Supplier<List<String>>> refillSources(Party party, PartyEntity pe) {
+        String defaultPlaylistId = party.defaultPlaylistId();
+        String seedTrackId = pe == null ? null : currentSeedTrackId(pe);
+        String currentArtist = pe == null ? null : currentTrackArtistName(pe);
+        return List.of(
+                () -> defaultPlaylistId == null || defaultPlaylistId.isBlank()
+                        ? List.of() : getPlaylistTrackUris(party, defaultPlaylistId),
+                () -> getSimilarTrackUris(party, seedTrackId),
+                () -> getPlaylistTrackUris(party, topChartsPlaylistId.orElse(null)),
+                () -> getArtistSearchUris(party, currentArtist),
+                () -> getBroadSearchUris(party));
+    }
+
+    // --- search suggestions (change add-search-suggestions) ---
+
+    /** Max. songs shown as suggestions (search spec "Focused Empty Search Field Shows Suggestions"). */
+    static final int SUGGESTION_LIMIT = 10;
+
+    /**
+     * Songs loaded per cache fill: more than the limit, so songs queued after the fill can be
+     * dropped and still about 10 remain.
+     */
+    static final int SUGGESTION_POOL = 20;
+
+    private final SuggestionCache suggestionCache = new SuggestionCache();
+
+    /**
+     * The suggestion cache, for tests that fill it instead of calling Spotify. A method, not a
+     * field access: tests hold the CDI client proxy, whose own fields are not the bean's.
+     */
+    SuggestionCache suggestionCache() {
+        return suggestionCache;
+    }
+
+    /**
+     * Suggestions from the refill chain (design D3): the first sources that yield songs not in
+     * the queue, cached per party for a minute (design D4). The Spotify Recommendations API is
+     * not used — it answers 404 for apps created after November 2024. The played-songs memory
+     * of the refill is not touched: a suggestion is only an offer, nothing was auto-filled.
+     */
+    @Override
+    @Transactional
+    public Map<String, Object> suggestTracks(Party party, boolean guest) {
+        String partyId = party.id().value();
+        Set<String> queued = queueQueries.queuedUris(partyId);
+        List<Map<String, Object>> pool = suggestionCache.get(partyId, Instant.now(), () -> {
+            PartyEntity pe = PartyEntity.findById(partyId);
+            List<String> uris = collectSuggestionUris(refillSources(party, pe), queued, SUGGESTION_POOL);
+            return fetchTracks(party, uris);
+        });
+        // Copies: the blocklist check below adds a flag to each item, the cached maps stay clean.
+        List<Object> items = pool.stream()
+                .filter(t -> !queued.contains(t.get("uri")))
+                .limit(SUGGESTION_LIMIT)
+                .map(t -> (Object) new HashMap<>(t))
+                .toList();
+        Map<String, Object> json = new HashMap<>();
+        json.put("tracks", new HashMap<>(Map.of("items", items)));
+        BlocklistService.Blocklist blocklist = blocklistService.load(partyId);
+        markBlockedSearchResults(blocklist, json);
+        if (guest) {
+            hideBannedArtistResults(blocklist, "", json);
+            // No hint: the guest searched for nothing, so "some results hidden" would only confuse.
+            json.remove("hiddenHint");
+        }
+        return json;
+    }
+
+    /**
+     * Walks the sources in order and collects up to {@code limit} distinct URIs that are not in
+     * {@code exclude}. Stops as soon as the limit is reached, so later sources (and their
+     * Spotify calls) are skipped when an earlier one already has enough.
+     */
+    static List<String> collectSuggestionUris(List<Supplier<List<String>>> sources, Set<String> exclude, int limit) {
+        LinkedHashSet<String> collected = new LinkedHashSet<>();
+        for (Supplier<List<String>> source : sources) {
+            if (collected.size() >= limit) {
+                break;
+            }
+            List<String> uris;
+            try {
+                uris = source.get();
+            } catch (Exception e) {
+                continue; // one failing source must not hide the others
+            }
+            for (String uri : uris == null ? List.<String>of() : uris) {
+                if (collected.size() >= limit) {
+                    break;
+                }
+                if (uri != null && !uri.isBlank() && !exclude.contains(uri)) {
+                    collected.add(uri);
+                }
+            }
+        }
+        return new ArrayList<>(collected);
+    }
+
+    /**
+     * Full track objects (the shape of {@code /v1/tracks/{id}} and of search items) for the
+     * URIs, in their order. One {@code /v1/tracks?ids=} call; if Spotify refuses it (the
+     * endpoint is restricted for some apps), each track is loaded on its own. Tracks that
+     * cannot be loaded are skipped.
+     */
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> fetchTracks(Party party, List<String> uris) {
+        List<String> ids = uris.stream()
+                .map(u -> u.contains(":") ? u.substring(u.lastIndexOf(':') + 1) : u)
+                .toList();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        try {
+            String url = "https://api.spotify.com/v1/tracks?ids=" + String.join(",", ids)
+                    + "&market=" + URLEncoder.encode(market, StandardCharsets.UTF_8);
+            HttpResponse<String> res = executeSpotifyRequest(party, () ->
+                    HttpRequest.newBuilder()
+                            .uri(URI.create(url))
+                            .header("Authorization", authHeader(party))
+                            .GET()
+                            .build());
+            if (res.statusCode() >= 200 && res.statusCode() < 300) {
+                Map<String, Object> json = mapper.readValue(res.body(), Map.class);
+                if (json.get("tracks") instanceof List<?> list) {
+                    return list.stream()
+                            .filter(Map.class::isInstance)
+                            .map(t -> (Map<String, Object>) t)
+                            .toList();
+                }
+            }
+        } catch (Exception e) {
+            Log.debugf("Several-tracks request failed, loading suggestions one by one: %s", e.getMessage());
+        }
+        List<Map<String, Object>> tracks = new ArrayList<>();
+        for (String id : ids) {
+            try {
+                tracks.add(fetchTrackMetadata(party, id));
+            } catch (Exception ignored) {
+                // skip a track that cannot be loaded
+            }
+        }
+        return tracks;
     }
 
     /** A chosen refill track with the metadata loaded for its blocklist check. */

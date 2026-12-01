@@ -69,6 +69,17 @@ export class VotingComp implements OnInit, OnDestroy {
    * the list would just look incomplete. 'ARTIST' = the guest typed a banned artist's name.
    */
   hiddenHint = signal<'ARTIST' | 'SOME' | null>(null);
+  /**
+   * True while the empty field has the focus and shows suggestions in place of the queue
+   * (search spec "Focused Empty Search Field Shows Suggestions"). Not cleared on blur: on
+   * iOS Safari a tap on "+" blurs the field before the click arrives and would close the
+   * list under the finger (design D5). Typing wins over it (search mode).
+   */
+  suggestMode = signal<boolean>(false);
+  /** True once the suggestions request answered; drives "Keine Vorschläge …". */
+  suggestionsLoaded = signal<boolean>(false);
+  /** Results (search or suggestions) replace the queue list. */
+  showResults = computed(() => this.isSearchMode() || this.suggestMode());
   /** Result whose add request is running; its button shows a checkmark meanwhile. */
   addingTrackId: string | null = null;
   /** Shown for search and connection problems. */
@@ -227,6 +238,10 @@ export class VotingComp implements OnInit, OnDestroy {
       this.lastSearchedTerm.set('');
       this.searchFailed.set(false);
       this.hiddenHint.set(null);
+      // Field emptied by typing while it still has the focus: back to the suggestions.
+      if (this.suggestMode()) {
+        void this.loadSuggestions();
+      }
       return;
     }
 
@@ -317,8 +332,76 @@ export class VotingComp implements OnInit, OnDestroy {
     return this.cooldown.active() ? 'Bitte kurz warten' : 'Song hinzufügen';
   }
 
+  // ---------- Suggestions (change add-search-suggestions) ----------
+
+  /**
+   * Set by "Suche leeren", which puts the focus back into the field: that focus must not open
+   * the suggestions, the clear button shows the queue. Reset right after, in case the browser
+   * sends no focus event because the field never lost it.
+   */
+  private skipFocusOpen = false;
+
+  /** Focus on the empty field opens the suggestions; with text the search stays as it is. */
+  onSearchFocus() {
+    if (this.skipFocusOpen) {
+      this.skipFocusOpen = false;
+      return;
+    }
+    if (this.searchQuery().trim() || this.suggestMode()) return;
+    this.suggestMode.set(true);
+    void this.loadSuggestions();
+  }
+
+  /**
+   * Loads the suggestions into the result list. A failed request just closes them again
+   * without a toast: suggestions are optional, the queue is still useful (search spec
+   * "Suggestions Can Be Closed").
+   */
+  async loadSuggestions() {
+    this.suggestionsLoaded.set(false);
+    this.results.set([]);
+    this.hiddenHint.set(null);
+    this.isSearching.set(true);
+    try {
+      const res: any = await lastValueFrom(this.trackApi.suggestTracks({ guest: true }));
+      // The guest may have typed or closed the list meanwhile; then this answer is stale.
+      if (!this.suggestMode() || this.isSearchMode()) return;
+      const seen = new Set<string>();
+      this.results.set((res?.tracks?.items ?? [])
+        .filter((track: any) => track?.id && !seen.has(track.id) && seen.add(track.id)));
+      this.suggestionsLoaded.set(true);
+    } catch {
+      if (!this.isSearchMode()) this.closeSuggestions();
+    } finally {
+      this.isSearching.set(false);
+      this.cdr?.detectChanges();
+    }
+  }
+
+  /** "Vorschläge schließen" and Escape: back to the queue. */
+  closeSuggestions() {
+    this.suggestMode.set(false);
+    this.suggestionsLoaded.set(false);
+    if (!this.isSearchMode()) {
+      this.results.set([]);
+    }
+    this.cdr?.detectChanges();
+  }
+
+  /** Escape closes the suggestions; with text in the field the browser clears it as usual. */
+  onSearchEscape() {
+    if (!this.searchQuery().trim()) {
+      this.closeSuggestions();
+    }
+  }
+
   /** "Suche leeren": empties the field, results and status at once and shows the queue again. */
   clearSearch() {
+    // The clear button shows the queue (host spec "Search Field Has a Clear Button"), not
+    // the suggestions, although the field keeps the focus.
+    this.suggestMode.set(false);
+    this.skipFocusOpen = true;
+    setTimeout(() => (this.skipFocusOpen = false));
     this.searchQuery.set('');
     this.search('');
     this.cdr?.detectChanges();
@@ -326,6 +409,11 @@ export class VotingComp implements OnInit, OnDestroy {
 
   onSearch(event: Event) {
     const input = event.target as HTMLInputElement;
+    // First letter typed over the suggestions: drop them at once, so they never stand under
+    // "Suchergebnisse" while the debounced search is still waiting.
+    if (this.suggestMode() && !this.searchQuery().trim() && input.value.trim()) {
+      this.results.set([]);
+    }
     this.searchQuery.set(input.value);
   }
 

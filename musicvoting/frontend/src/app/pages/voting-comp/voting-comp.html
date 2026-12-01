@@ -34,7 +34,7 @@
       </section>
     }
 
-    <form class="host-search" role="search" [class.has-clear]="searchQuery().length > 0"
+    <form class="host-search" role="search" [class.has-clear]="searchQuery().length > 0 || suggestMode()"
           (submit)="search(); $event.preventDefault()">
       <mv-icon name="search" [size]="18" />
       <input
@@ -44,6 +44,8 @@
         aria-label="Song oder Künstler suchen"
         [value]="searchQuery()"
         (input)="onSearch($event)"
+        (focus)="onSearchFocus()"
+        (keydown.escape)="onSearchEscape()"
         name="search"
         enterkeyhint="search"
         autocomplete="off">
@@ -52,10 +54,16 @@
         <button type="button" class="search-clear" aria-label="Suche leeren" (click)="clearSearch(); searchField.focus()">
           <mv-icon name="x" [size]="20" />
         </button>
+      } @else if (suggestMode()) {
+        <!-- Same place and look as "Suche leeren"; closes the suggestions (search spec
+             "Suggestions Can Be Closed"). -->
+        <button type="button" class="search-clear" aria-label="Vorschläge schließen" (click)="closeSuggestions()">
+          <mv-icon name="x" [size]="20" />
+        </button>
       }
     </form>
 
-    @if (isSearchMode()) {
+    @if (showResults()) {
       <!-- Countdown after the add limit was hit. Not aria-live: it changes every second; the
            start is announced by the error toast and the buttons say "Bitte kurz warten". -->
       @if (cooldown.secondsLeft() > 0) {
@@ -65,7 +73,11 @@
       <!-- Search status; add confirmations and errors go to the shared toast. -->
       <div class="search-status" aria-live="polite">
         @if (isSearching()) {
-          <p class="host-status"><mv-spinner label="" /><span>Suche läuft …</span></p>
+          <p class="host-status"><mv-spinner label="" /><span>{{ isSearchMode() ? 'Suche läuft …' : 'Vorschläge werden geladen …' }}</span></p>
+        } @else if (!isSearchMode()) {
+          @if (suggestionsLoaded() && results().length === 0) {
+            <p class="host-status">Keine Vorschläge – such einfach nach einem Song.</p>
+          }
         } @else if (searchFailed()) {
           <p class="host-status error">{{ connectionLostText }}</p>
         } @else if (hiddenHintText(); as hint) {
@@ -78,7 +90,7 @@
       </div>
 
       @if (results().length > 0) {
-        <h2 class="list-label" id="results-title">Suchergebnisse</h2>
+        <h2 class="list-label" id="results-title">{{ isSearchMode() ? 'Suchergebnisse' : 'Vorschläge' }}</h2>
         <ul class="track-list results" aria-labelledby="results-title">
           @for (track of results(); track track.id) {
             @switch (resultState(track)) {

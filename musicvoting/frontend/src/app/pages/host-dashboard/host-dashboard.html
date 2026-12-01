@@ -78,7 +78,7 @@
 
         <!-- One search field like on the guest page (host spec "Host Searches and Adds Songs on
              the Dashboard"): empty → the queue, text → provider results in its place. -->
-        <form class="host-search queue-search" role="search" [class.has-clear]="searchQuery.length > 0"
+        <form class="host-search queue-search" role="search" [class.has-clear]="searchQuery.length > 0 || suggestMode"
               (submit)="search(); $event.preventDefault()">
           <mv-icon name="search" [size]="18" />
           <input
@@ -88,6 +88,8 @@
             aria-label="Song oder Künstler suchen"
             [value]="searchQuery"
             (input)="onSearchInput(searchField.value)"
+            (focus)="onSearchFocus()"
+            (keydown.escape)="onSearchEscape()"
             name="search"
             enterkeyhint="search"
             autocomplete="off">
@@ -95,13 +97,22 @@
             <button type="button" class="search-clear" aria-label="Suche leeren" (click)="clearSearch(); searchField.focus()">
               <mv-icon name="x" [size]="20" />
             </button>
+          } @else if (suggestMode) {
+            <!-- Same place and look as "Suche leeren" (search spec "Suggestions Can Be Closed"). -->
+            <button type="button" class="search-clear" aria-label="Vorschläge schließen" (click)="closeSuggestions()">
+              <mv-icon name="x" [size]="20" />
+            </button>
           }
         </form>
 
-        @if (isSearchMode) {
+        @if (showResults) {
           <div class="search-status" aria-live="polite">
             @if (isSearching) {
-              <p class="host-status">Suche läuft …</p>
+              <p class="host-status">{{ isSearchMode ? 'Suche läuft …' : 'Vorschläge werden geladen …' }}</p>
+            } @else if (!isSearchMode) {
+              @if (suggestionsLoaded && results.length === 0) {
+                <p class="host-status">Keine Vorschläge – such einfach nach einem Song.</p>
+              }
             } @else if (searchFailed) {
               <p class="host-status error">Verbindung verloren – versuch es gleich nochmal.</p>
             } @else if (lastSearchedTerm && results.length === 0) {
@@ -115,7 +126,7 @@
           </div>
 
           @if (results.length > 0) {
-            <h3 class="list-label" id="results-title">Suchergebnisse</h3>
+            <h3 class="list-label" id="results-title">{{ isSearchMode ? 'Suchergebnisse' : 'Vorschläge' }}</h3>
             <ul class="host-list results" aria-labelledby="results-title">
               @for (track of results; track track.id) {
                 <li class="host-row result-row" [class.blocked]="track.blocked">

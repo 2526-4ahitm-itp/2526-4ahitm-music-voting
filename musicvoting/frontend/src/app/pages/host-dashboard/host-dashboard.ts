@@ -181,16 +181,91 @@ export class HostDashboard implements OnInit, OnDestroy {
     return this.searchQuery.trim().length > 0;
   }
 
+  /**
+   * True while the empty field has the focus and shows suggestions in place of the queue
+   * (search spec "Focused Empty Search Field Shows Suggestions"). Not cleared on blur, so a
+   * tap on "+" does not close the list under the finger (add-search-suggestions design D5).
+   */
+  suggestMode = false;
+  /** True once the suggestions request answered; drives "Keine Vorschläge …". */
+  suggestionsLoaded = false;
+
+  /** Results (search or suggestions) replace the queue list. */
+  get showResults(): boolean {
+    return this.isSearchMode || this.suggestMode;
+  }
+
   /** Field input: show the new text at once, search after the debounce. */
   onSearchInput(value: string) {
+    // Also drops the suggestions as soon as the first letter is typed.
+    if (!value.trim() || !this.searchQuery.trim()) this.clearResults();
     this.searchQuery = value;
-    if (!value.trim()) this.clearResults();
     this.searchTerms.next(value);
     this.cd.detectChanges();
   }
 
+  /**
+   * Set by "Suche leeren", which puts the focus back into the field: that focus must not open
+   * the suggestions, the clear button shows the queue. Reset right after, in case the browser
+   * sends no focus event because the field never lost it.
+   */
+  private skipFocusOpen = false;
+
+  /** Focus on the empty field opens the suggestions. */
+  onSearchFocus() {
+    if (this.skipFocusOpen) {
+      this.skipFocusOpen = false;
+      return;
+    }
+    if (this.searchQuery.trim() || this.suggestMode) return;
+    this.suggestMode = true;
+    void this.loadSuggestions();
+  }
+
+  /**
+   * Loads the suggestions as the host sees them: banned songs stay, greyed out with
+   * "Nicht erlaubt.". A failure closes them silently; suggestions are optional.
+   */
+  async loadSuggestions() {
+    this.clearResults();
+    this.suggestionsLoaded = false;
+    this.isSearching = true;
+    this.cd.detectChanges();
+    try {
+      const res: any = await lastValueFrom(this.injector.get(TrackService).suggestTracks());
+      // The host may have typed or closed the list meanwhile; then this answer is stale.
+      if (!this.suggestMode || this.isSearchMode) return;
+      const seen = new Set<string>();
+      this.results = (res?.tracks?.items ?? [])
+        .filter((t: any) => t?.id && !seen.has(t.id) && seen.add(t.id));
+      this.suggestionsLoaded = true;
+    } catch {
+      if (!this.isSearchMode) this.closeSuggestions();
+    } finally {
+      this.isSearching = false;
+      this.cd.detectChanges();
+    }
+  }
+
+  /** "Vorschläge schließen" and Escape: back to the queue. */
+  closeSuggestions() {
+    this.suggestMode = false;
+    this.suggestionsLoaded = false;
+    if (!this.isSearchMode) this.clearResults();
+    this.cd.detectChanges();
+  }
+
+  /** Escape closes the suggestions; with text in the field the browser clears it as usual. */
+  onSearchEscape() {
+    if (!this.searchQuery.trim()) this.closeSuggestions();
+  }
+
   /** "Suche leeren": empties the field and shows the queue again in one step. */
   clearSearch() {
+    // The queue, not the suggestions (host spec "Search Field Has a Clear Button").
+    this.suggestMode = false;
+    this.skipFocusOpen = true;
+    setTimeout(() => (this.skipFocusOpen = false));
     this.searchQuery = '';
     this.clearResults();
     this.searchTerms.next('');
@@ -213,7 +288,12 @@ export class HostDashboard implements OnInit, OnDestroy {
     const term = (query ?? this.searchQuery).trim();
     if (!term) {
       this.clearResults();
-      this.cd.detectChanges();
+      // Field emptied by typing while it still has the focus: back to the suggestions.
+      if (this.suggestMode) {
+        void this.loadSuggestions();
+      } else {
+        this.cd.detectChanges();
+      }
       return;
     }
     this.isSearching = true;

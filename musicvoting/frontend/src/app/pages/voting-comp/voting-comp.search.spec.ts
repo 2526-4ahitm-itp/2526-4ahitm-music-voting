@@ -7,6 +7,7 @@ import { SpotifyWebPlayerService } from '../../services/spotify-player';
 import { TrackService } from '../../services/spotify-tracks';
 import { PartyService } from '../../services/party.service';
 import { AddCooldownService } from '../../services/add-cooldown';
+import { ToastService } from '../../shared/toast.service';
 
 /**
  * DOM tests of the single guest page with the search field in use (guest spec
@@ -18,7 +19,7 @@ describe('VotingComp search (DOM)', () => {
   let fixture: ComponentFixture<VotingComp>;
   let comp: VotingComp;
   let spotify: { getQueue: jasmine.Spy; toggleVote: jasmine.Spy; addToPlaylist: jasmine.Spy };
-  let trackApi: { searchTracks: jasmine.Spy };
+  let trackApi: { searchTracks: jasmine.Spy; suggestTracks: jasmine.Spy };
   let voteResponse: Subject<any>;
 
   const song = (id: string, extra: any = {}) => ({
@@ -47,7 +48,10 @@ describe('VotingComp search (DOM)', () => {
       toggleVote: jasmine.createSpy('toggleVote').and.callFake(() => voteResponse.asObservable()),
       addToPlaylist: jasmine.createSpy('addToPlaylist').and.returnValue(of({})),
     };
-    trackApi = { searchTracks: jasmine.createSpy('searchTracks').and.returnValue(of({ tracks: { items: [] } })) };
+    trackApi = {
+      searchTracks: jasmine.createSpy('searchTracks').and.returnValue(of({ tracks: { items: [] } })),
+      suggestTracks: jasmine.createSpy('suggestTracks').and.returnValue(of({ tracks: { items: [] } })),
+    };
 
     await TestBed.configureTestingModule({
       imports: [VotingComp],
@@ -335,6 +339,100 @@ describe('VotingComp search (DOM)', () => {
 
       expect(countdown()).toBe('Du kannst in 40 s wieder Songs hinzufügen.');
       expect(addButtons()[0].disabled).toBeTrue();
+    });
+  });
+
+  // Search spec "Focused Empty Search Field Shows Suggestions" / "Suggestions Can Be Closed"
+  // (change add-search-suggestions).
+  describe('suggestions', () => {
+    function field(): HTMLInputElement {
+      return fixture.nativeElement.querySelector('.host-search input');
+    }
+
+    async function focusField(items: any[]) {
+      trackApi.suggestTracks.and.returnValue(of({ tracks: { items } }));
+      field().dispatchEvent(new Event('focus'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    function closeButton(): HTMLButtonElement | null {
+      return fixture.nativeElement.querySelector('button[aria-label="Vorschläge schließen"]');
+    }
+
+    it('focus on the empty field shows the suggestions under "Vorschläge" instead of the queue', async () => {
+      comp.tracks.set([song('q', { likeCount: 1 })]);
+      fixture.detectChanges();
+
+      await focusField([song('s1'), song('s2')]);
+
+      expect(trackApi.suggestTracks).toHaveBeenCalledWith({ guest: true });
+      expect(fixture.nativeElement.querySelector('ol.track-list')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.list-label').textContent).toContain('Vorschläge');
+      expect(rows().map((r) => r.textContent)).toEqual([jasmine.stringContaining('Song s1'), jasmine.stringContaining('Song s2')]);
+    });
+
+    it('typing replaces the suggestions with the search results', async () => {
+      await focusField([song('s1')]);
+      field().value = 'abba';
+      field().dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(rows().length).toBe(0); // the suggestions are gone at once
+
+      await searchFor('abba', [song('a1')]);
+
+      expect(fixture.nativeElement.querySelector('.list-label').textContent).toContain('Suchergebnisse');
+      expect(rows().length).toBe(1);
+      expect(rows()[0].textContent).toContain('Song a1');
+    });
+
+    it('"Vorschläge schließen" shows the queue again', async () => {
+      comp.tracks.set([song('q')]);
+      await focusField([song('s1')]);
+
+      closeButton()!.click();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('ol.track-list')).not.toBeNull();
+      expect(closeButton()).toBeNull();
+    });
+
+    it('Escape closes the suggestions', async () => {
+      await focusField([song('s1')]);
+
+      field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+
+      expect(comp.suggestMode()).toBeFalse();
+      expect(fixture.nativeElement.querySelector('ol.track-list')).not.toBeNull();
+    });
+
+    it('says so when there is nothing to suggest', async () => {
+      await focusField([]);
+
+      expect(status()).toContain('Keine Vorschläge – such einfach nach einem Song.');
+    });
+
+    it('a failed request shows the queue again without a toast', async () => {
+      trackApi.suggestTracks.and.returnValue(throwError(() => ({ status: 500 })));
+      const toastError = spyOn(TestBed.inject(ToastService), 'error');
+
+      field().dispatchEvent(new Event('focus'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(comp.suggestMode()).toBeFalse();
+      expect(fixture.nativeElement.querySelector('ol.track-list')).not.toBeNull();
+      expect(toastError).not.toHaveBeenCalled();
+    });
+
+    it('"+" on a suggestion adds it like a search result', async () => {
+      await focusField([song('s1')]);
+
+      (rows()[0].querySelector('.add-button') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      expect(spotify.addToPlaylist).toHaveBeenCalledWith('spotify:track:s1');
     });
   });
 });

@@ -15,7 +15,10 @@ import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Provider-independent queue, like and progress reads/writes on the database. The queue lives
@@ -210,6 +213,19 @@ public class QueueQueries {
                 ? QueueEntry.count("partyId = ?1 AND trackUri = ?2", partyId, uri)
                 : QueueEntry.count("partyId = ?1 AND trackUri = ?2 AND id <> ?3", partyId, uri, currentEntryId);
         return waiting > 0;
+    }
+
+    /**
+     * URIs of every song in the party's queue, the playing one included. Suggestions leave
+     * these out (search spec "Suggestions Respect Queue and Blocklist"): suggesting a song
+     * that is already queued would only lead to "Song ist schon in der Warteschlange.".
+     */
+    @Transactional
+    public Set<String> queuedUris(String partyId) {
+        return QueueEntry.<QueueEntry>list("partyId", partyId).stream()
+                .map(e -> e.trackUri)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
     }
 
     /** The shared queue-entry JSON shape (Spotify-like: name, artists[], album.images[]). */

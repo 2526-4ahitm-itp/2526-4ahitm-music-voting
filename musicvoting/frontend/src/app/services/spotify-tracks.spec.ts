@@ -47,6 +47,20 @@ describe('TrackService', () => {
     req.flush({ tracks: { items: [] }, hiddenHint: null });
   });
 
+  it('suggestTracks asks the suggestions endpoint, as guest or as host', () => {
+    partyService.currentPartyId = 'party-1';
+
+    service.suggestTracks({ guest: true }).subscribe();
+    service.suggestTracks().subscribe();
+
+    const guestReq = httpMock.expectOne('/api/party/party-1/track/suggestions?audience=guest');
+    expect(guestReq.request.method).toBe('GET');
+    guestReq.flush({ tracks: { items: [] } });
+    const hostReq = httpMock.expectOne('/api/party/party-1/track/suggestions');
+    expect(hostReq.request.method).toBe('GET');
+    hostReq.flush({ tracks: { items: [] } });
+  });
+
   it('searchTracks returns EMPTY when there is no active party', (done) => {
     spyOn(console, 'warn');
 

@@ -29,6 +29,7 @@ Mit 🔒 markierte Endpunkte sind `@HostOnly` und erfordern den Header
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/search?q=&audience=` | Suche beim Provider; leeres `q` → Top-Charts. Jedes Ergebnis in `tracks.items` hat zusätzlich `blocked: true/false` (Blocklist der Party, ohne Begründung). Mit `audience=guest` (Gast-Suche im Web) werden Songs gesperrter Artists entfernt und `hiddenHint` gesetzt: `ARTIST` (Suchbegriff = Name eines gesperrten Artists), `SOME` (andere Songs entfernt) oder `null`. |
+| `GET` | `/suggestions?audience=` | Vorschläge für das fokussierte, leere Suchfeld (Web-Gastseite und Dashboard), gleiche Form wie `/search`, max. 10. Lokaler Ordner: zufällige für Gäste sichtbare Songs. Spotify: Quellen des Auto-Refills (Standard-Playlist → Top-Tracks der von Gästen hinzugefügten Artists → Top-Charts → Suche), 60 s pro Party gecacht. Songs in der Warteschlange fehlen; Blocklist wie bei `/search`, aber ohne `hiddenHint`. |
 | `GET` | `/{id}` | Einzelnen Track abrufen. |
 | `GET` | `/queue?deviceId=` | Sortierte Queue; mit `deviceId` zusätzlich `hasVoted` pro Eintrag. |
 | `POST` | `/addToPlaylist` | Song(s) zur Queue hinzufügen. Body: Liste von URIs. Ist der Song bereits **wartend** in der Queue → `409` „Song ist schon in der Warteschlange.“ (der gerade spielende Song darf erneut hinzugefügt werden). Steht der Song auf der Blocklist → `403` „Nicht erlaubt.“ |
