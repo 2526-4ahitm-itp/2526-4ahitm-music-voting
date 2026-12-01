@@ -206,3 +206,6 @@ xcuserdata/
 
 # Hugo build lock (generated)
 hugo/.hugo_build.lock
+
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
