@@ -49,6 +49,17 @@ Directory layout:
 
 **Never edit `openspec/specs/` directly for a new feature or fix.** Always go through a change proposal under `openspec/changes/<name>/`.
 
+## Ralph loop (unattended apply)
+
+For a change whose `tasks.md` is complete and concrete, `script/ralph.sh <change> [max=10]` replaces `/opsx:apply`: it runs one fresh `claude -p` per task (skill `ralph-iteration`) in the worktree `../<repo>-ralph-<change>` on branch `ralph/<change>`. Planning (proposal, specs, design, tasks) stays interactive.
+
+- Exit codes: `0` COMPLETE, `1` iteration cap, `2` BLOCKED (also preflight failure), `3` DECIDE (a question for the team).
+- Memory per change: `openspec/changes/<change>/ralph-progress.md` (Codebase Patterns + one log block per task), archived with the change.
+- One local commit per task on `ralph/<change>`, never a push (ARBEITSREGELN §5 exception). `RALPH_NO_COMMIT=1` disables the commits.
+- Permissions come from `.claude/settings.json` (allowlist; `git push`, `git reset --hard`, `rm -rf` denied); no `--dangerously-skip-permissions`.
+- Backend tests use the test DB `musicvoting_test`; UI checks run on an isolated stack (backend 8180, frontend 4300) via `playwright-cli`. Port 4200 stays the host's.
+- Afterwards: review the `ralph/<change>` branch and the progress log, then merge/push only after asking.
+
 ## Permanent pitfalls
 
 - **`PartyEntity` vs `Party`** — `Party.java` is the in-memory representation used by `PartyRegistry`. `PartyEntity.java` is the separate Panache entity for the `party` DB table. They are intentionally separate; do not merge them.

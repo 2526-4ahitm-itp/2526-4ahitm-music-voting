@@ -7,9 +7,9 @@ See proposal.md (Why). Current state that shapes the approach:
 - **OpenSpec workflow.** `.claude/skills/openspec-apply-change/SKILL.md` and `/opsx:apply` work through `openspec/changes/<name>/tasks.md` in one interactive session and tick `- [ ]` → `- [x]`. Tasks already carry checkable "Verify:" / "Specs:" lines (e.g. `unify-queue-views/tasks.md`).
 - **Hooks.** `.claude/settings.local.json` has the impeccable hooks (SessionStart, PostToolUse on Edit/Write, Stop with 30 s timeout). There is no `.claude/settings.json` yet.
 - **Backend tests.** `musicvoting/backend/src/main/resources/application.properties` has one datasource for every profile: `jdbc:postgresql://localhost:5432/musicvoting`. It has no `%test` override, and the schema comes only from `setup.sql`. There are 11 `@QuarkusTest` classes. The tests write into the same DB that `quarkus:dev` uses.
-- **Docker.** `musicvoting/docker-compose.yml` runs `postgres:19`, mounts `backend/setup.sql` into `/docker-entrypoint-initdb.d/` and uses the volume `db_data_pg19`. Init scripts only run on an empty volume.
+- **Docker.** `musicvoting/docker-compose.yaml` runs `postgres:19`, mounts `backend/setup.sql` into `/docker-entrypoint-initdb.d/` and uses the volume `db_data_pg19`. Init scripts only run on an empty volume.
 - **Frontend dev.** `proxy.conf.json` sends `/api` to `localhost:8080`, and `ng serve` runs on 4200. The host's own `ng serve` on 4200 must not be touched.
-- **Local toolchain traps.** The default `java` is 21, and Java 25 lives at `$HOME/.jdks/temurin-25.0.3`. The nvm default Node is 24.2.0, and Angular 22 needs `nvm use 26`. `playwright-cli` is not on PATH. It runs as `npx -y @playwright/cli@latest` and ships its own agent skill (`playwright-core/lib/tools/skills/playwright-cli/SKILL.md`).
+- **Local toolchain traps.** The default `java` is 21, and Java 25 lives under `$HOME/.jdks/temurin-25.*` (`ralph.sh` picks the newest). The nvm default Node is 24.2.0, and Angular 22 needs `nvm use 26`. `playwright-cli` is not on PATH. It runs as `npx -y @playwright/cli@latest` and ships its own agent skill (`playwright-core/lib/tools/skills/playwright-cli/SKILL.md`).
 - **Stale context.** `openspec/config.yaml` still says Java 21 / PostgreSQL 16 and lists the empty-queue question as open.
 
 ## Goals / Non-Goals
@@ -66,7 +66,7 @@ Patterns that matter beyond this change go to the `backend`/`frontend` skills or
 *Rationale:* the host's working tree, including the running `ng serve`, stays untouched. The git log is part of Ralph's memory. *Rejected:* no commits (memory only in the log); auto-push.
 
 ### D7 — Test gate per touched layer
-- Backend touched: `JAVA_HOME=$HOME/.jdks/temurin-25.0.3 ./mvnw test` (runs against `musicvoting_test`, D9).
+- Backend touched: `./mvnw test` (ralph.sh exports `JAVA_HOME`) (runs against `musicvoting_test`, D9).
 - Frontend touched: `npx ng test --watch=false --browsers=ChromeHeadless` with `CHROME_BIN=/usr/bin/chromium-browser` under Node 26, plus `npx ng build`.
 - `openspec/` touched: `openspec validate <change>`.
 - iOS touched: no automated gate; the pass ends with `BLOCKED:ios task needs manual build`.
@@ -83,7 +83,7 @@ It then uses `playwright-cli -s=ralph open/goto/snapshot/click/fill/screenshot` 
 *Rejected:* the Chrome extension (not available in `claude -p`, and the user does not have it here); Playwright test specs in the repo (a bigger change; the team can decide that separately).
 
 ### D9 — Separate test database `musicvoting_test`
-- `application.properties`: `%test.quarkus.datasource.jdbc.url=jdbc:postgresql://localhost:5432/musicvoting_test`. Same user and password.
+- `src/test/resources/application.properties` (committed; the main `application.properties` is git-ignored because of the Spotify secrets, so a `%test` line there would never reach the team): `%test.quarkus.datasource.jdbc.url=jdbc:postgresql://localhost:5432/musicvoting_test`. Same user and password.
 - New `musicvoting/backend/init-test-db.sh` in `/docker-entrypoint-initdb.d/`. It runs after `setup.sql`, creates `musicvoting_test` owned by `musicvoting` and loads `setup.sql` into it. It covers fresh volumes.
 - New `script/create-test-db.sh` for existing volumes. It is idempotent: create the DB if it is missing, then load `setup.sql`. It uses `docker compose exec db psql`.
 - `ralph.sh` preflight checks that `musicvoting_test` exists and prints the command to create it if not.
