@@ -182,6 +182,8 @@ script/ralph.sh <change> [max-durchläufe=10]
 RALPH_NO_COMMIT=1 script/ralph.sh <change>   # ohne lokale Commits
 ----
 
+In Claude Code geht das auch per Command: `/ralph:run <change> [max]` prüft den Change, startet das Skript im Hintergrund und meldet das Ergebnis. `/ralph:status [change]` zeigt den Fortschritt (läuft der Loop?, erledigte Tasks, letzter Log-Eintrag, Commits), ohne etwas zu ändern.
+
 * Voraussetzungen: Java 25, Node 26 (`nvm install 26`), laufende Datenbank inkl. `musicvoting_test`, freie Ports 8180 und 4300. Der Preflight prüft das und bricht sonst mit Exit-Code 2 ab.
 * Exit-Codes: `0` alle Tasks erledigt, `1` Durchlauf-Limit erreicht, `2` BLOCKED bzw. Preflight fehlgeschlagen, `3` DECIDE (Frage an das Team).
 * Protokoll: `openspec/changes/<change>/ralph-progress.md`, wird mit dem Change archiviert.
