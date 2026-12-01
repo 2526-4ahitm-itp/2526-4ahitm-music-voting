@@ -1,6 +1,12 @@
-## MODIFIED Requirements
+## REMOVED Requirements
 
 ### Requirement: Only Supported Providers Are Selectable
+**Reason**: Its only scenario "Only Spotify can be chosen" is no longer true: a local folder is now a second selectable provider.
+**Migration**: Replaced by "Selectable Music Providers" below, which keeps every rule and adds "Lokaler Ordner".
+
+## ADDED Requirements
+
+### Requirement: Selectable Music Providers
 The "Party erstellen" page MUST offer only music providers that the web host flow fully supports as selectable options. Spotify MUST be selectable, together with the note "Du brauchst Spotify Premium." "Lokaler Ordner" MUST be selectable, together with the note "Musik von deinem Computer – ohne Spotify." YouTube MUST be shown as a disabled option labelled "YouTube (bald verfügbar)" that cannot be selected. "Amazon Music" MUST NOT be shown.
 
 #### Scenario: Spotify and local folder can be chosen
