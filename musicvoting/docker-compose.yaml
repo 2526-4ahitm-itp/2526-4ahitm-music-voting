@@ -9,6 +9,10 @@ services:
       - "5432:5432"
     volumes:
       - ./backend/setup.sql:/docker-entrypoint-initdb.d/setup.sql
+      # Creates the test database musicvoting_test (used by `./mvnw test`) on a fresh volume.
+      # The "zz-" prefix makes it run after setup.sql (init scripts run in alphabetical order).
+      # Existing volumes skip init scripts: run script/create-test-db.sh once instead.
+      - ./backend/init-test-db.sh:/docker-entrypoint-initdb.d/zz-init-test-db.sh
       # Since PostgreSQL 18 the image keeps its data under /var/lib/postgresql/<major>/docker,
       # so the volume is mounted one level up. New volume name: the old db_data volume holds
       # PostgreSQL 16 files that 19 cannot open (kept as a backup, see backend README).
