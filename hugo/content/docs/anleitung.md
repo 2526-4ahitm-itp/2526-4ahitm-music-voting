@@ -44,6 +44,7 @@ Unten findest du eine Leiste mit zwei Tabs:
 1. Wechsle unten auf den Tab **„Hinzufügen“**.
 2. Tippe einen Song- oder Künstlernamen ins Suchfeld.
    - Lässt du das Feld **leer**, werden die **Top 10** des Anbieters angezeigt.
+   - **Im Browser** gibt es keine Tabs: Suchfeld und Warteschlange sind auf einer Seite. Tippst du ins **leere** Suchfeld, erscheinen bis zu 10 **Vorschläge** – bei einer Party mit lokalem Ordner Songs aus dem Musikordner, bei Spotify Songs aus der Standard-Playlist, von Künstlern, die schon gewünscht wurden, oder aus den Top-Charts. Mit dem **✕** („Vorschläge schließen“) oder Escape siehst du wieder die Warteschlange.
 3. Tippe beim gewünschten Treffer auf das **„+“**, um ihn zur Warteschlange hinzuzufügen.
 
 > [!NOTE]
@@ -125,8 +126,10 @@ die dein Browser abspielt). Das geht nur am **Computer** – in der iOS-App ist 
    danach im Hintergrund über einen **Audio-Fingerabdruck** – so werden auch Dateien wie `track07.wav` erkannt.
 4. Unter **„Songs prüfen und bearbeiten“** kannst du Künstler und Titel korrigieren. Unbekannte Songs sehen
    deine Gäste erst, wenn sie einen Namen haben. Auch während der Party geht das im Menü unter **„Songs bearbeiten“**.
-5. Tippe auf **„Weiter“**, richte optional die Blocklist ein und öffne den Player **auf diesem Laptop**.
-6. Klick am TV einmal auf **„Party starten“** – erst dann darf der Browser Musik abspielen.
+5. Tippe auf **„Weiter“**, richte optional die Blocklist ein und klick auf **„Player auf diesem Gerät öffnen“**.
+   Der Player bleibt in diesem Tab (nur er kann den Ordner lesen), das **Dashboard** öffnet sich in einem neuen Tab.
+6. Starte die Musik mit **Play im Dashboard**. Nur wenn der Browser den Ton blockiert, zeigt der TV einmal
+   **„Party starten“** – ein Klick darauf genügt.
 
 > [!NOTE]
 > Lädst du die Player-Seite neu, fragt sie in Chrome/Edge nach **„Zugriff erlauben“**, in Firefox/Safari
@@ -136,9 +139,11 @@ die dein Browser abspielt). Das geht nur am **Computer** – in der iOS-App ist 
 
 Die Musik läuft **immer auf dem Monitor/TV** (im Browser) – nicht auf deinem Steuer-Gerät.
 
-Es gibt zwei Wege, den **Player** zu öffnen:
+Es gibt drei Wege, den **Player** zu öffnen:
 
-- **Im Dashboard** auf **„Player öffnen“** tippen – praktisch, wenn der Laptop am TV hängt.
+- **Am Ende der Einrichtung** auf **„Player auf diesem Gerät öffnen“** klicken: Dieser Tab wird zum Player,
+  das **Dashboard** öffnet sich in einem neuen Tab – praktisch, wenn der Laptop am TV hängt.
+- **Im Dashboard** auf **„Player öffnen“** tippen.
 - **Auf einem anderen Gerät** (z. B. dem TV-Browser): App öffnen → **„Gastgeber einer Party“** →
   **„Player öffnen“** → deinen **Host-PIN** eingeben.
 
