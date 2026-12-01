@@ -4,7 +4,7 @@ layout: "presentation"
 ---
 
 {{< slide class="title-slide" notes="Kurz vorstellen: wer wir sind, dass es um Partymusik geht. Live-App am Ende zeigen." >}}
-<p class="kicker">ITP-Projekt · HTL Leonding · 4AHITM</p>
+<p class="kicker">ITP-Projekt · HTL Leonding · 5AHITM</p>
 <h1>🎵 MusicVoting</h1>
 <h3>Keine langweiligen Partys mehr</h3>
 <p class="lead">Die Gäste bestimmen die Musik – live, anonym, per Smartphone.</p>

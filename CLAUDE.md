@@ -2,7 +2,7 @@
 
 ## Project
 
-Party music-voting web app (HTBLA Leonding, 4AHITM ITP). Guests join anonymously via QR code, add and like songs; music plays on a shared monitor/TV. Host authenticates once per party via Spotify or YouTube OAuth.
+Party music-voting web app (HTBLA Leonding, 5AHITM ITP). Guests join anonymously via QR code, add and like songs; music plays on a shared monitor/TV. Host authenticates once per party via Spotify or YouTube OAuth.
 
 Team: Miriam Gnadlinger (lead), Simone Sperrer, Marlies Winklbauer.
 
