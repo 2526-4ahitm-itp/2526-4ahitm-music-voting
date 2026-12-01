@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { LocalPlayerService } from './local-player';
+import { LocalPlayerService, SILENT_WAV } from './local-player';
 import { LocalLibraryApi } from './local-library';
 import { FolderAccessService } from './folder-access';
 import { TrackRecognitionService } from './track-recognition';
@@ -98,5 +98,32 @@ describe('LocalPlayerService (design D11)', () => {
     audio.play.and.returnValue(Promise.reject(new DOMException('blocked', 'NotAllowedError')));
     expect(await player.unlock()).toBeFalse();
     expect(api.playerReady).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Regression: the start click unlocks sound by playing SILENT_WAV. An earlier version had an
+ * empty data chunk, which Firefox refuses with NotSupportedError, so "Party starten" never worked.
+ */
+describe('SILENT_WAV (start click unlock)', () => {
+  it('is a PCM WAV whose data chunk holds samples', () => {
+    const bytes = Uint8Array.from(atob(SILENT_WAV.split(',')[1]), c => c.charCodeAt(0));
+    const view = new DataView(bytes.buffer);
+    expect(String.fromCharCode(...bytes.slice(36, 40))).toBe('data');
+    const dataSize = view.getUint32(40, true);
+    expect(dataSize).toBeGreaterThan(0);
+    expect(bytes.length).toBe(44 + dataSize);
+  });
+
+  it('is loaded by the browser without a media error', async () => {
+    // play() needs a user gesture in Karma, so check that the browser can decode it instead.
+    const audio = new Audio();
+    const loaded = new Promise<string>(resolve => {
+      audio.addEventListener('canplaythrough', () => resolve('ok'), { once: true });
+      audio.addEventListener('error', () => resolve('error ' + audio.error?.code), { once: true });
+    });
+    audio.src = SILENT_WAV;
+    expect(await loaded).toBe('ok');
+    expect(audio.duration).toBeGreaterThan(0);
   });
 });

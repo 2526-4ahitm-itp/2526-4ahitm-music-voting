@@ -4,8 +4,12 @@ import { FolderAccessService } from './folder-access';
 import { LocalLibraryApi, ResumeState } from './local-library';
 import { TrackRecognitionService } from './track-recognition';
 
-/** 0.05 s of silence as WAV, used to unlock audio on the start click. */
-const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+/**
+ * 0.05 s of silence as WAV (8 kHz, 8-bit mono, 400 samples), used to unlock audio on the start
+ * click. It must contain real samples: Firefox rejects a WAV with an empty data chunk with
+ * NotSupportedError, which looked like blocked sound and made "Party starten" fail forever.
+ */
+export const SILENT_WAV = 'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
 
 /** Playback state the TV page renders and relays to the host (same fields as the Spotify SDK path). */
 export interface LocalPlaybackState {
