@@ -543,4 +543,71 @@ class LocalPartyTest {
         blocklistService.add(p2[0], BlocklistKind.TRACK, "local:" + id, "Y – X", null);
         assertEquals(403, provider.addTracksToPlaylist(party(p2[0]), List.of("local:" + id)).getStatus());
     }
+
+    // --- suggestions (change add-search-suggestions) ---
+
+    private io.restassured.path.json.JsonPath suggestions(String partyId, boolean guest) {
+        var req = given();
+        if (guest) {
+            req = req.queryParam("audience", "guest");
+        }
+        return req.when().get("/api/party/{id}/track/suggestions", partyId)
+                .then().statusCode(200).extract().jsonPath();
+    }
+
+    @Test
+    void suggestions_areVisibleFolderSongs_withoutQueuedOnes() {
+        String[] p = newParty();
+        List<Map<String, Object>> files = new ArrayList<>();
+        for (int i = 1; i <= 15; i++) {
+            files.add(file("s" + i + ".mp3|" + i, "Band " + i, "Song " + i, null, "audio/mpeg", true));
+        }
+        files.add(file("unknown.wav|90", null, null, null, "audio/wav", true));
+        files.add(file("unplayable.ogg|91", "Band X", "Not Playable", null, "audio/ogg", false));
+        Map<String, String> ids = upload(p, files);
+        String queued1 = "local:" + ids.get("s1.mp3|1");
+        String queued2 = "local:" + ids.get("s2.mp3|2");
+        provider.addTracksToPlaylist(party(p[0]), List.of(queued1));
+        provider.addTracksToPlaylist(party(p[0]), List.of(queued2));
+
+        List<String> uris = suggestions(p[0], true).getList("tracks.items.uri");
+        assertEquals(10, uris.size());
+        assertEquals(10, new HashSet<>(uris).size(), "no song twice");
+        assertFalse(uris.contains(queued1));
+        assertFalse(uris.contains(queued2));
+        assertFalse(uris.contains("local:" + ids.get("unknown.wav|90")));
+        assertFalse(uris.contains("local:" + ids.get("unplayable.ogg|91")));
+    }
+
+    @Test
+    void suggestions_hideBannedArtistsForGuests_andFlagThemForTheHost() {
+        String[] p = newParty();
+        Map<String, String> ids = upload(p, List.of(
+                file("a.mp3|1", "Helene Fischer", "Atemlos", null, "audio/mpeg", true),
+                file("b.mp3|2", "Kerstin Ott", "Die immer lacht", null, "audio/mpeg", true)));
+        blocklistService.add(p[0], BlocklistKind.ARTIST, "local-artist:helene fischer", "Helene Fischer", null);
+
+        var guest = suggestions(p[0], true);
+        assertEquals(List.of("local:" + ids.get("b.mp3|2")), guest.getList("tracks.items.uri"));
+        assertNull(guest.get("hiddenHint"), "suggestions carry no hidden hint");
+
+        var host = suggestions(p[0], false);
+        assertEquals(2, host.getList("tracks.items").size());
+        String blockedUri = "local:" + ids.get("a.mp3|1");
+        assertEquals(List.of(true), host.getList("tracks.items.findAll { it.uri == '" + blockedUri + "' }.blocked"));
+    }
+
+    @Test
+    void suggestions_areEmpty_whenEveryVisibleSongIsQueued() {
+        String[] p = newParty();
+        Map<String, String> ids = upload(p, List.of(file("a.mp3|1", "A", "One", null, "audio/mpeg", true)));
+        provider.addTracksToPlaylist(party(p[0]), List.of("local:" + ids.get("a.mp3|1")));
+        assertTrue(suggestions(p[0], true).getList("tracks.items").isEmpty());
+    }
+
+    @Test
+    void suggestions_ofAnUnknownParty_are404() {
+        given().when().get("/api/party/{id}/track/suggestions", UUID.randomUUID().toString())
+                .then().statusCode(404);
+    }
 }

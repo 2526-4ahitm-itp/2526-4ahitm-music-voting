@@ -494,4 +494,68 @@ describe('Host pages in stage look (DOM)', () => {
       close(fixture);
     });
   });
+
+  // ---------- Suggestions (search spec "Focused Empty Search Field Shows Suggestions", change add-search-suggestions) ----------
+
+  describe('dashboard suggestions', () => {
+    let trackApi: any;
+
+    beforeEach(() => {
+      trackApi = TestBed.inject(TrackService);
+    });
+
+    async function focusField(fixture: ComponentFixture<HostDashboard>, items: any[]) {
+      trackApi.suggestTracks = jasmine.createSpy('suggestTracks').and.returnValue(of({ tracks: { items } }));
+      fixture.nativeElement.querySelector('.host-search input').dispatchEvent(new Event('focus'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    const rows = (f: ComponentFixture<HostDashboard>) => Array.from(f.nativeElement.querySelectorAll('.result-row')) as HTMLElement[];
+
+    it('focus on the empty field shows the host suggestions under "Vorschläge"', async () => {
+      const fixture = render(HostDashboard, (c) => { c.tracks = [song('a', 1)]; });
+
+      await focusField(fixture, [song('s1'), song('s2')]);
+
+      expect(trackApi.suggestTracks).toHaveBeenCalledWith(); // host view: no guest filter
+      expect(fixture.nativeElement.querySelector('.queue-row')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.list-label').textContent).toContain('Vorschläge');
+      expect(rows(fixture).length).toBe(2);
+      fixture.destroy();
+    });
+
+    it('a blocked suggestion is greyed out with "Nicht erlaubt." and a disabled "+"', async () => {
+      const fixture = render(HostDashboard, (c) => { c.tracks = []; });
+
+      await focusField(fixture, [song('live', 0, { blocked: true })]);
+
+      const [blocked] = rows(fixture);
+      expect(blocked.textContent).toContain('Nicht erlaubt.');
+      expect((blocked.querySelector('button.add') as HTMLButtonElement).disabled).toBe(true);
+      fixture.destroy();
+    });
+
+    it('"Vorschläge schließen" shows the queue again', async () => {
+      const fixture = render(HostDashboard, (c) => { c.tracks = [song('a', 1)]; });
+      await focusField(fixture, [song('s1')]);
+
+      (fixture.nativeElement.querySelector('button[aria-label="Vorschläge schließen"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.queue-row')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('button[aria-label="Vorschläge schließen"]')).toBeNull();
+      fixture.destroy();
+    });
+
+    it('says so when there is nothing to suggest', async () => {
+      const fixture = render(HostDashboard, (c) => { c.tracks = []; });
+
+      await focusField(fixture, []);
+
+      expect(fixture.nativeElement.querySelector('.search-status').textContent)
+        .toContain('Keine Vorschläge – such einfach nach einem Song.');
+      fixture.destroy();
+    });
+  });
 });

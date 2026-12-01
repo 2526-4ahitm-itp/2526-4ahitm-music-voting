@@ -22,4 +22,15 @@ export class TrackService {
     const audience = options?.guest ? '&audience=guest' : '';
     return this.http.get<any>(`/api/party/${this.partyId}/track/search?q=${encodeURIComponent(query)}${audience}`);
   }
+
+  /**
+   * Up to 10 songs for the focused, empty search field (search spec "Focused Empty Search Field
+   * Shows Suggestions"): folder songs in a local party, refill sources in a Spotify party.
+   * Same response shape as `searchTracks`; `guest: true` works the same way.
+   */
+  suggestTracks(options?: { guest?: boolean }): Observable<any> {
+    if (!this.partyId) { console.warn('suggestTracks: keine aktive Party'); return EMPTY; }
+    const audience = options?.guest ? '?audience=guest' : '';
+    return this.http.get<any>(`/api/party/${this.partyId}/track/suggestions${audience}`);
+  }
 }

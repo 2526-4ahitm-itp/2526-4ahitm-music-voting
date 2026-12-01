@@ -66,6 +66,19 @@ public class TrackResource {
         return provider(party).searchTracks(party, q, "guest".equalsIgnoreCase(audience));
     }
 
+    /**
+     * Suggestions for the focused, empty search field (search spec "Focused Empty Search Field
+     * Shows Suggestions"). {@code audience=guest} works as for {@link #search}. A separate
+     * endpoint instead of a blank {@code q}: iOS already uses the blank search for Top Charts
+     * (design D1).
+     */
+    @GET
+    @Path("/suggestions")
+    public Map<String, Object> suggestions(@QueryParam("audience") String audience) {
+        Party party = resolveParty();
+        return provider(party).suggestTracks(party, "guest".equalsIgnoreCase(audience));
+    }
+
     @GET
     @Path("/{id}")
     public Response getTrack(@PathParam("id") String id) {
