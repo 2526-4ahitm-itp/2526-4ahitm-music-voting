@@ -15,8 +15,8 @@ import { MvThemeToggle } from '../../shared/mv-theme-toggle';
   styleUrls: ['../../shared/stage.css', './create-party.css'],
 })
 /**
- * Creates a party with the chosen music source (host spec "Only Supported Providers Are
- * Selectable"). Spotify hands over to the Spotify login; a local folder party continues with
+ * Creates a party with the chosen music source (host spec "Selectable Music
+ * Providers"). Spotify hands over to the Spotify login; a local folder party continues with
  * the setup step "Musikordner wählen" (change add-local-folder-provider).
  */
 export class CreateParty {

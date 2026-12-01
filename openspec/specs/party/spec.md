@@ -3,7 +3,9 @@
 ## Purpose
 
 Defines the lifecycle of a party: how it is created, how it is identified to clients, which music provider it uses, and how it ends. A party is the top-level aggregate that owns a queue, a host session, guests, a dashboard, and a provider binding.
+
 ## Requirements
+
 ### Requirement: Party Creation by Host
 The system MUST allow a host to create a new party and MUST require the host to select exactly one music provider (Spotify or YouTube) during creation.
 
@@ -20,7 +22,7 @@ The system MUST allow a host to create a new party and MUST require the host to 
 - AND the host is prompted to authenticate with YouTube via OAuth
 
 ### Requirement: Party Created via Explicit API Call
-The system MUST expose `POST /api/party` to create a party. The request MUST include the chosen provider (`spotify` or `youtube`). The response MUST include the party ID, 5-digit numeric guest PIN, 5-digit numeric host PIN, and join URL. Both PINs MUST be persisted to the database before the response is returned.
+The system MUST expose `POST /api/party` to create a party. The request MUST include the chosen provider (`spotify`, `youtube` or `local`). The response MUST include the party ID, 5-digit numeric guest PIN, 5-digit numeric host PIN, and join URL. Both PINs MUST be persisted to the database before the response is returned.
 
 #### Scenario: Host creates a party via API
 - GIVEN a host sends `POST /api/party` with `{"provider": "spotify"}`
@@ -28,6 +30,13 @@ The system MUST expose `POST /api/party` to create a party. The request MUST inc
 - THEN the response contains `id`, `pin`, `hostPin` (both 5-digit numeric strings), and `joinUrl`
 - AND the party row exists in the database with the given ID, provider, and both PINs
 - AND `pin` and `hostPin` are different values
+
+#### Scenario: Host creates a local folder party via API
+- GIVEN a host sends `POST /api/party` with `{"provider": "local"}`
+- WHEN the request is processed
+- THEN the response contains `id`, `pin`, `hostPin` and `joinUrl`
+- AND the party is stored with the provider `local`
+- AND no provider login is required for this party
 
 #### Scenario: Both PINs are unique among active parties
 - GIVEN active parties already hold certain guest and host PINs
@@ -216,4 +225,3 @@ A party MUST be able to store an optional default-playlist reference (the Spotif
 - GIVEN a party was created without choosing a default playlist
 - WHEN the party is resolved
 - THEN its default playlist reference is null
-

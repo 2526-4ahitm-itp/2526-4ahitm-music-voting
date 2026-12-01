@@ -583,16 +583,6 @@ Below the button "Player auf diesem Gerät öffnen", the go-live step and the ho
 - THEN the party actions offer "Player auf diesem Gerät öffnen"
 - AND below it "Player auf anderem Gerät öffnen" with the same five steps
 
-### Requirement: Only Supported Providers Are Selectable
-The "Party erstellen" page MUST offer only music providers that the web host flow fully supports as selectable options. Spotify MUST be selectable, together with the note "Du brauchst Spotify Premium." YouTube MUST be shown as a disabled option labelled "YouTube (bald verfügbar)" that cannot be selected. "Amazon Music" MUST NOT be shown.
-
-#### Scenario: Only Spotify can be chosen
-- GIVEN the host opens "Party erstellen"
-- WHEN the host looks at the provider choice
-- THEN Spotify is selectable with the note "Du brauchst Spotify Premium."
-- AND "YouTube (bald verfügbar)" is shown but disabled
-- AND "Amazon Music" is not shown
-
 ### Requirement: Spotify Player Endpoints Require the Host PIN
 The endpoints only the TV player needs MUST require the host PIN like every host-only endpoint: `GET /api/party/{id}/spotify/token` (the host's Spotify access token), `GET /api/party/{id}/spotify/deviceId` and `PUT /api/party/{id}/spotify/deviceId` (the playback device). Without an `Authorization` header the server MUST answer 401, with a wrong host PIN 403. A guest MUST NOT be able to obtain the host's provider token or change the playback device.
 
@@ -855,3 +845,19 @@ The blocklist setup page MUST be served at `/select-blocklist`. The former path 
 - GIVEN no host PIN is stored in the browser
 - WHEN someone opens `/select-blacklist`
 - THEN the app redirects to `/select-blocklist`, whose host check applies as usual
+
+### Requirement: Selectable Music Providers
+The "Party erstellen" page MUST offer only music providers that the web host flow fully supports as selectable options. Spotify MUST be selectable, together with the note "Du brauchst Spotify Premium." "Lokaler Ordner" MUST be selectable, together with the note "Musik von deinem Computer – ohne Spotify." YouTube MUST be shown as a disabled option labelled "YouTube (bald verfügbar)" that cannot be selected. "Amazon Music" MUST NOT be shown.
+
+#### Scenario: Spotify and local folder can be chosen
+- GIVEN the host opens "Party erstellen"
+- WHEN the host looks at the provider choice
+- THEN Spotify is selectable with the note "Du brauchst Spotify Premium."
+- AND "Lokaler Ordner" is selectable with the note "Musik von deinem Computer – ohne Spotify."
+- AND "YouTube (bald verfügbar)" is shown but disabled
+- AND "Amazon Music" is not shown
+
+#### Scenario: Choosing a local folder leads to the folder step
+- GIVEN the host selects "Lokaler Ordner" and creates the party
+- WHEN the party has been created
+- THEN the host continues to "Musikordner wählen" instead of the Spotify login
