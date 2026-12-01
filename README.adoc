@@ -242,6 +242,6 @@ Um die Anwendung offiziell zu veröffentlichen, muss ein **Antrag bei Spotify** 
 
 == Team
 
-* link:https://github.com/mGnadlinger[Miriam Gnadlinger], 4AHITM, Project Lead
-* link:https://github.com/SimoneSperrer[Simone Sperrer], 4AHITM, Team Member
-* link:https://github.com/MarliesWkbr[Marlies Winklbauer], 4AHITM, Team Member
+* link:https://github.com/mGnadlinger[Miriam Gnadlinger], 5AHITM, Project Lead
+* link:https://github.com/SimoneSperrer[Simone Sperrer], 5AHITM, Team Member
+* link:https://github.com/MarliesWkbr[Marlies Winklbauer], 5AHITM, Team Member

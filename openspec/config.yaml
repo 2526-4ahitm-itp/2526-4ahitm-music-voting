@@ -5,7 +5,7 @@ schema: spec-driven
 # overview only — OpenSpec 1.x does not read it, so anything the AI must know belongs here.
 # Binding team rules: ai/ARBEITSREGELN.md.
 context: |
-  Product: MusicVoting — party music-voting web app (HTBLA Leonding, 4AHITM ITP).
+  Product: MusicVoting — party music-voting web app (HTBLA Leonding, 5AHITM ITP).
   Guests join anonymously (QR code or typed 5-digit PIN, route join/:pin), search and add songs,
   and like songs; the queue sorts itself (likes desc, FIFO on ties). Music plays on a shared
   monitor/TV (/startpage). The host authenticates once per party via Spotify or YouTube OAuth;

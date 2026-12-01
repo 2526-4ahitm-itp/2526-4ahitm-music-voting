@@ -18,7 +18,7 @@ web
 
 MusicVoting lets a party decide its music together. Guests scan a QR code (or type a 5-digit code), add songs via search and like songs in the queue. The queue is sorted by likes, and the music plays from the host's Spotify through the shared screen. Success means guests join within seconds, the music reflects the room, and the host does not have to act as DJ.
 
-School project of HTBLA Leonding, class 4AHITM (ITP). Team: Miriam Gnadlinger (lead), Simone Sperrer, Marlies Winklbauer.
+School project of HTBLA Leonding, class 5AHITM (ITP). Team: Miriam Gnadlinger (lead), Simone Sperrer, Marlies Winklbauer.
 
 ## Positioning
 
