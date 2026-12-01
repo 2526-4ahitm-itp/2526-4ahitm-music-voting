@@ -15,9 +15,11 @@ context: |
   Guest identity: persistent deviceId UUID (localStorage + 1-year cookie on web, UserDefaults on iOS).
 
   Stack:
-  - Backend: Quarkus (Java 21), REST + SSE, Hibernate ORM Panache, PostgreSQL 16 (Docker),
+  - Backend: Quarkus (Java 25), REST + SSE, Hibernate ORM Panache, PostgreSQL 19 (Docker),
     schema in musicvoting/backend/setup.sql. Code: musicvoting/backend/.
-  - Frontend: Angular, zoneless, standalone components, signals. Code: musicvoting/frontend/src/app.
+    Backend tests (%test profile) use the separate database musicvoting_test, never the dev DB
+    musicvoting; existing volumes create it once with script/create-test-db.sh.
+  - Frontend: Angular 22, zoneless, standalone components, signals. Code: musicvoting/frontend/src/app.
   - iOS: SwiftUI in musicvoting/app/. Docs: Hugo in hugo/. Deployment: deployment/ (k8s, compose, server).
 
   Capabilities (openspec/specs/): party, guest, host, queue, voting, playback, dashboard, search,
@@ -34,8 +36,9 @@ context: |
     are intentionally separate — never merge them.
   - The database is the single source of truth for the queue; never read the Spotify playlist.
   - Every queue/vote operation uses the real party ID from the path, never "default".
-  - Open question, do not assume: empty queue — web spec says stop/pause, Swift spec says
-    play random top charts.
+  - Empty queue: while a song plays and nothing is queued, the server auto-refills
+    (default playlist → similar songs → Top-Charts playlist → Spotify search); auto-filled songs
+    sort below guest adds; "Warteschlange ist leer" only when every source yields nothing.
 
   Conventions:
   - Artifacts (proposal, specs, design, tasks) are written in English.
@@ -45,6 +48,8 @@ context: |
   - Change names are kebab-case and verb-first: add-…, fix-…, refactor-…, rename-…, remove-…
   - Commits follow Conventional Commits (feat, fix, docs, test, refactor, chore; optional scope
     such as frontend, backend, ios, openspec). Commit and push only after asking.
+    Exception: Ralph loop passes (script/ralph.sh) commit locally once per task on ralph/<change>
+    branches; they never push. Push and merge stay manual.
   - Always use the latest stable versions; point out newer versions, update only after asking.
 
 # Per-artifact rules — appended to the instructions for that artifact only.

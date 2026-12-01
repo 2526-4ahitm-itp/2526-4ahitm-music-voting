@@ -34,9 +34,9 @@ _None._
 
 ## Impact
 
-- **Backend:** `application.properties` gets a `%test` datasource URL (`musicvoting_test`). Production code is not affected.
+- **Backend:** a new committed `src/test/resources/application.properties` sets the `%test` datasource URL (`musicvoting_test`); the main `application.properties` is git-ignored (Spotify secrets) and stays unchanged. Production code is not affected.
 - **DB schema:** `setup.sql` is unchanged. A new init script also creates `musicvoting_test` and loads `setup.sql` into it. Existing `db_data_pg19` volumes need a one-time `script/create-test-db.sh`.
-- **Docker:** `musicvoting/docker-compose.yml` mounts the extra init script. `deployment/` is not affected.
+- **Docker:** `musicvoting/docker-compose.yaml` mounts the extra init script. `deployment/` is not affected.
 - **Frontend:** not affected. Ralph serves it on port 4300 with its own proxy config; port 4200 stays free for the host.
 - **iOS:** not affected.
 - **Claude tooling:** new skill, new script, `.claude/settings.json` allowlist. The existing impeccable hooks stay. Their Stop hook will also run at the end of each loop pass.

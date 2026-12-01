@@ -118,6 +118,13 @@ cd musicvoting
 docker compose up -d
 ----
 
+Die Backend-Tests (`./mvnw test`) verwenden eine eigene Datenbank `musicvoting_test` im selben Container, damit sie die Daten der Entwicklungsdatenbank nicht verändern. Bei einem neuen Volume wird sie automatisch angelegt. Bei einem bestehenden Volume einmalig vom Repo-Root aus ausführen (kann gefahrlos wiederholt werden):
+
+[source,bash]
+----
+script/create-test-db.sh
+----
+
 ==== Backend starten
 
 Um das Quarkus-Backend im Entwicklungsmodus zu starten:
@@ -164,6 +171,21 @@ ng serve --host 0.0.0.0 --port 4200
 [IMPORTANT]
 .Hinweis zum Netzwerkzugriff
 Der Parameter `--host 0.0.0.0` sorgt dafür, dass die Anwendung über alle Netzwerkschnittstellen erreichbar ist. Dies ist besonders nützlich für Tests mit Mobilgeräten im selben Netzwerk oder in Container-Umgebungen, um Probleme mit der Spotify Redirect URI zu vermeiden. Dieser Modus ist ausschließlich für die *lokale Entwicklung* vorgesehen.
+
+=== Ralph-Loop (automatisches Abarbeiten eines Changes)
+
+Für einen OpenSpec-Change mit fertiger, konkreter `tasks.md` kann statt `/opsx:apply` der Ralph-Loop laufen. Er startet pro Task einen frischen `claude -p`-Prozess (Skill `ralph-iteration`) in einem eigenen Git-Worktree `../<repo>-ralph-<change>` auf dem Branch `ralph/<change>`. Die Planung (Proposal, Specs, Design, Tasks) bleibt interaktiv.
+
+[source,bash]
+----
+script/ralph.sh <change> [max-durchläufe=10]
+RALPH_NO_COMMIT=1 script/ralph.sh <change>   # ohne lokale Commits
+----
+
+* Voraussetzungen: Java 25, Node 26 (`nvm install 26`), laufende Datenbank inkl. `musicvoting_test`, freie Ports 8180 und 4300. Der Preflight prüft das und bricht sonst mit Exit-Code 2 ab.
+* Exit-Codes: `0` alle Tasks erledigt, `1` Durchlauf-Limit erreicht, `2` BLOCKED bzw. Preflight fehlgeschlagen, `3` DECIDE (Frage an das Team).
+* Protokoll: `openspec/changes/<change>/ralph-progress.md`, wird mit dem Change archiviert.
+* Der Loop committet nur lokal (siehe `ai/ARBEITSREGELN.md` §5) und pusht nie. Danach den Branch und das Protokoll reviewen und erst nach Nachfrage mergen/pushen.
 
 == Projektübernahme
 Falls Sie dieses Projekt übernehmen möchten, folgen Sie bitte diesen Schritten:
