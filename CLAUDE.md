@@ -51,7 +51,7 @@ Directory layout:
 
 ## Ralph loop (unattended apply)
 
-For a change whose `tasks.md` is complete and concrete, `script/ralph.sh <change> [max=10]` replaces `/opsx:apply`: it runs one fresh `claude -p` per task (skill `ralph-iteration`) in the worktree `../<repo>-ralph-<change>` on branch `ralph/<change>`. Planning (proposal, specs, design, tasks) stays interactive.
+For a change whose `tasks.md` is complete and concrete, `script/ralph.sh <change> [max=10]` replaces `/opsx:apply`: it runs one fresh `claude -p` per task (skill `ralph-iteration`) in the worktree `../<repo>-ralph-<change>` on branch `ralph/<change>`. Planning (proposal, specs, design, tasks) stays interactive. From a Claude session: `/ralph:run <change> [max]` (checks, starts the script in the background, reports) and `/ralph:status [change]` (read-only progress).
 
 - Exit codes: `0` COMPLETE, `1` iteration cap, `2` BLOCKED (also preflight failure), `3` DECIDE (a question for the team).
 - Memory per change: `openspec/changes/<change>/ralph-progress.md` (Codebase Patterns + one log block per task), archived with the change.
