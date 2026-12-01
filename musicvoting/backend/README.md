@@ -46,6 +46,31 @@ docker exec -i musicvoting-db-1 psql -U musicvoting -d musicvoting \
   -c 'ALTER TABLE blacklist_entry RENAME TO blocklist_entry;'
 ```
 
+## Tests and the test database
+
+`./mvnw test` runs against its own database `musicvoting_test` (same container, user and
+password; see `%test.quarkus.datasource.jdbc.url` in `src/test/resources/application.properties`,
+which is committed, unlike the git-ignored main `application.properties`). Tests
+therefore never change the data of the dev database `musicvoting` that `quarkus:dev` uses.
+`TestDatabaseTest` fails if the tests are ever pointed at another database.
+
+A fresh volume gets `musicvoting_test` automatically (`init-test-db.sh`, mounted into
+`/docker-entrypoint-initdb.d/`). For an **existing** volume, create it once from the repo
+root (idempotent, safe to run again):
+
+```shell script
+script/create-test-db.sh
+```
+
+Then run the tests:
+
+```shell script
+./mvnw test
+```
+
+After a schema change in `setup.sql`, apply it to `musicvoting_test` as well, or drop the test
+database and run `script/create-test-db.sh` again.
+
 ## Party blocklist
 
 The host can block words, artists and songs per party (`BlocklistResource`, all `@HostOnly`):
