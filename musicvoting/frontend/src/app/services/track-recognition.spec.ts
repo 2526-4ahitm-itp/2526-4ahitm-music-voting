@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { guessFromPath, TrackRecognitionService, UPLOAD_BATCH } from './track-recognition';
+import { contentHash, FINGERPRINT_BATCH, guessFromPath, TrackRecognitionService, UPLOAD_BATCH } from './track-recognition';
 import { LocalLibraryApi } from './local-library';
 import { LocalFile } from './folder-access';
 
@@ -78,5 +78,131 @@ describe('TrackRecognitionService', () => {
     spyOn(service, 'fingerprint').and.resolveTo({ fingerprint: 'AQAA', durationSeconds: 30 });
     await service.scan('p1', [fakeFile(1), fakeFile(2)], 2);
     expect(api.sendFingerprints).toHaveBeenCalledOnceWith('p1', [{ trackId: 't1', fingerprint: 'AQAA', durationSeconds: 30 }]);
+  });
+
+  /** Backend list with one PENDING entry per file key. */
+  const pending = (keys: string[], status = 'OK') =>
+    of({ tracks: keys.map((k, i) => ({ id: `t${i}`, fileKey: k, fingerprintState: 'PENDING', status })) as any });
+
+  it('sends fingerprints in batches of FINGERPRINT_BATCH', async () => {
+    const files = Array.from({ length: 12 }, (_, i) => fakeFile(i));
+    api.status.and.returnValue(of({ acoustidConfigured: true } as any));
+    api.list.and.returnValue(pending(files.map(f => f.fileKey)));
+    api.sendFingerprints.and.returnValue(of({ queued: 1, configured: true }));
+    spyOn(service, 'fingerprint').and.resolveTo({ fingerprint: 'AQAA', durationSeconds: 30 });
+
+    await service.scan('p1', files, 12);
+
+    const sizes = api.sendFingerprints.calls.allArgs().map(args => args[1].length);
+    expect(sizes).toEqual([FINGERPRINT_BATCH, 12 - FINGERPRINT_BATCH]);
+    expect(service.progress().fingerprinted).toBe(12);
+    expect(service.progress().phase).toBe('done');
+  });
+
+  it('skips files that cannot be decoded, but counts them as done', async () => {
+    api.status.and.returnValue(of({ acoustidConfigured: true } as any));
+    api.list.and.returnValue(pending(['f1.mp3|1', 'f2.mp3|1']));
+    api.sendFingerprints.and.returnValue(of({ queued: 1, configured: true }));
+    spyOn(service, 'fingerprint').and.returnValues(Promise.resolve(null), Promise.resolve({ fingerprint: 'B', durationSeconds: 9 }));
+
+    await service.scan('p1', [fakeFile(1), fakeFile(2)], 2);
+
+    expect(api.sendFingerprints).toHaveBeenCalledOnceWith('p1', [{ trackId: 't1', fingerprint: 'B', durationSeconds: 9 }]);
+    expect(service.progress().fingerprinted).toBe(2);
+  });
+
+  it('does not fingerprint songs whose file is missing', async () => {
+    api.status.and.returnValue(of({ acoustidConfigured: true } as any));
+    api.list.and.returnValue(pending(['f1.mp3|1'], 'MISSING'));
+    const fp = spyOn(service, 'fingerprint');
+
+    await service.scan('p1', [fakeFile(1)], 1);
+
+    expect(fp).not.toHaveBeenCalled();
+    expect(api.sendFingerprints).not.toHaveBeenCalled();
+  });
+
+  it('a new scan stops the background fingerprinting of the previous one', async () => {
+    api.status.and.returnValue(of({ acoustidConfigured: true } as any));
+    api.list.and.returnValue(pending(['f1.mp3|1', 'f2.mp3|1', 'f3.mp3|1']));
+    api.sendFingerprints.and.returnValue(of({ queued: 1, configured: true }));
+    let second: Promise<void> | undefined;
+    const fp = spyOn(service, 'fingerprint').and.callFake(async () => {
+      // While the first file is being fingerprinted, the host chooses the folder again.
+      second ??= service.scan('p1', [], 0);
+      return { fingerprint: 'A', durationSeconds: 1 };
+    });
+
+    await service.scan('p1', [fakeFile(1), fakeFile(2), fakeFile(3)], 3);
+    await second;
+
+    expect(fp).toHaveBeenCalledTimes(1);
+    expect(api.sendFingerprints).not.toHaveBeenCalled();
+  });
+
+  it('reattach reads only the files the catalogue does not know yet', async () => {
+    api.reattach.and.returnValue(of({ matched: 1, missing: 0, unknownFileKeys: ['f2.mp3|1'], tracks: {} }));
+
+    await service.reattach('p1', [fakeFile(1), fakeFile(2)], 2);
+
+    expect(api.reattach).toHaveBeenCalledOnceWith('p1', ['f1.mp3|1', 'f2.mp3|1']);
+    expect(api.upload).toHaveBeenCalledTimes(1);
+    expect(api.upload.calls.mostRecent().args[1].map(t => t.fileKey)).toEqual(['f2.mp3|1']);
+  });
+
+  it('reattach without new files uploads nothing and only continues fingerprinting', async () => {
+    api.reattach.and.returnValue(of({ matched: 2, missing: 0, unknownFileKeys: [], tracks: {} }));
+
+    await service.reattach('p1', [fakeFile(1), fakeFile(2)], 2);
+
+    expect(api.upload).not.toHaveBeenCalled();
+    expect(api.status).toHaveBeenCalledWith('p1');
+    expect(service.progress().phase).toBe('done');
+  });
+});
+
+describe('TrackRecognitionService.describe (tags first, file name as fallback)', () => {
+  let service: TrackRecognitionService;
+
+  const localFile = (relativePath: string, content = 'no audio here'): LocalFile => ({
+    fileKey: `${relativePath}|${content.length}`, relativePath, size: content.length,
+    mimeType: 'audio/mpeg', playable: true, file: new File([content], relativePath.split('/').pop()!),
+  });
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [{ provide: LocalLibraryApi, useValue: {} }] });
+    service = TestBed.inject(TrackRecognitionService);
+  });
+
+  it('uses "Künstler - Titel" from the file name when the file has no tags', async () => {
+    const upload = await service.describe(localFile('ABBA - Dancing Queen.mp3'));
+
+    expect(upload.artist).toBe('ABBA');
+    expect(upload.title).toBe('Dancing Queen');
+    expect(upload.source).toBe('FILENAME');
+    expect(upload.cover).toBeNull();
+  });
+
+  it('marks a file without tags and without a usable name as UNKNOWN', async () => {
+    const upload = await service.describe(localFile('track07.mp3'));
+
+    expect(upload.artist).toBeNull();
+    expect(upload.title).toBeNull();
+    expect(upload.source).toBe('UNKNOWN');
+    expect(upload.contentHash).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe('contentHash (recognition cache key)', () => {
+  it('is a SHA-256 hex string that is the same for the same content', async () => {
+    const a = await contentHash(new Blob(['same bytes']));
+    const b = await contentHash(new Blob(['same bytes']));
+
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(a).toBe(b);
+  });
+
+  it('differs for different content', async () => {
+    expect(await contentHash(new Blob(['one']))).not.toBe(await contentHash(new Blob(['two'])));
   });
 });

@@ -245,4 +245,136 @@ describe('SpotifyWebPlayerService', () => {
     httpMock.expectNone(() => true);
     expect(console.warn).toHaveBeenCalled();
   });
+
+  /*
+   * initPlayer on the TV page: fetches the host's token, creates the SDK player and, on the TV,
+   * registers it as the party's playback device. The real SDK is replaced by FakePlayer.
+   */
+  describe('initPlayer on /startpage', () => {
+    /** Stand-in for Spotify.Player: records listeners so tests can fire SDK events. */
+    class FakePlayer {
+      static instances: FakePlayer[] = [];
+      listeners: Record<string, (arg: any) => void> = {};
+      connect = jasmine.createSpy('connect').and.resolveTo(true);
+      disconnect = jasmine.createSpy('disconnect').and.resolveTo(undefined);
+      constructor(public options: any) { FakePlayer.instances.push(this); }
+      addListener(event: string, cb: (arg: any) => void) { this.listeners[event] = cb; }
+    }
+
+    const originalPath = window.location.pathname + window.location.search;
+
+    beforeEach(() => {
+      FakePlayer.instances = [];
+      (window as any).Spotify = { Player: FakePlayer };
+      spyOn(service as any, 'loadSpotifySDK').and.resolveTo(undefined);
+      spyOn(console, 'error');
+      spyOn(console, 'warn');
+      history.replaceState(null, '', '/startpage');
+      partyService.currentPartyId = 'party-1';
+    });
+
+    afterEach(() => {
+      history.replaceState(null, '', originalPath);
+      delete (window as any).Spotify;
+    });
+
+    /** Starts initPlayer and answers its token request. */
+    async function init(register: boolean, token = 'access-token'): Promise<void> {
+      const running = service.initPlayer(register);
+      httpMock.expectOne('/api/party/party-1/spotify/token').flush(token);
+      await running;
+    }
+
+    it('creates and connects the player with the host token', async () => {
+      await init(false);
+
+      expect(FakePlayer.instances.length).toBe(1);
+      expect(FakePlayer.instances[0].options.name).toBe('Web Player MusicVoting');
+      expect(FakePlayer.instances[0].connect).toHaveBeenCalled();
+    });
+
+    it('does not create a player without a token (host not logged in)', async () => {
+      await init(false, '');
+
+      expect(FakePlayer.instances.length).toBe(0);
+    });
+
+    it('does nothing without an active party', async () => {
+      partyService.currentPartyId = null;
+
+      await service.initPlayer(true);
+
+      httpMock.expectNone(() => true);
+      expect(FakePlayer.instances.length).toBe(0);
+    });
+
+    it('on the TV registers the SDK device id as playback device when the player is ready', async () => {
+      await init(true);
+
+      FakePlayer.instances[0].listeners['ready']({ device_id: 'device-42' });
+
+      const req = httpMock.expectOne('/api/party/party-1/spotify/deviceId');
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).toBe('device-42');
+      expect(req.request.headers.get('Content-Type')).toBe('text/plain');
+      req.flush({});
+    });
+
+    it('elsewhere does not register the device, so the TV keeps playback', async () => {
+      await init(false);
+
+      FakePlayer.instances[0].listeners['ready']({ device_id: 'device-42' });
+
+      httpMock.expectNone('/api/party/party-1/spotify/deviceId');
+    });
+
+    it('forwards player state changes and ignores empty states', async () => {
+      const states: any[] = [];
+      service.getPlayerStatus().subscribe(s => states.push(s));
+      await init(false);
+
+      FakePlayer.instances[0].listeners['player_state_changed'](null);
+      FakePlayer.instances[0].listeners['player_state_changed']({ paused: false, position: 1 });
+
+      expect(states).toEqual([{ paused: false, position: 1 }]);
+    });
+
+    it('flags an account without Premium (account_error)', async () => {
+      await init(false);
+      expect(service.accountError()).toBeFalse();
+
+      FakePlayer.instances[0].listeners['account_error']({ message: 'Premium required' });
+
+      expect(service.accountError()).toBeTrue();
+    });
+
+    it('replaces a previous player instead of keeping two devices', async () => {
+      await init(false);
+      await init(false);
+
+      expect(FakePlayer.instances.length).toBe(2);
+      expect(FakePlayer.instances[0].disconnect).toHaveBeenCalled();
+    });
+
+    it('ignores a second call while the first one is still connecting', async () => {
+      const first = service.initPlayer(false);
+      await service.initPlayer(false);
+
+      const reqs = httpMock.match('/api/party/party-1/spotify/token');
+      expect(reqs.length).toBe(1);
+      reqs[0].flush('access-token');
+      await first;
+      expect(FakePlayer.instances.length).toBe(1);
+    });
+
+    it('asks the backend for a fresh token whenever the SDK needs one', async () => {
+      await init(false);
+      const cb = jasmine.createSpy('cb');
+
+      FakePlayer.instances[0].options.getOAuthToken(cb);
+      httpMock.expectOne('/api/party/party-1/spotify/token').flush('fresh-token');
+
+      expect(cb).toHaveBeenCalledWith('fresh-token');
+    });
+  });
 });
