@@ -113,7 +113,7 @@ While a song is playing and the queue would otherwise contain no further songs, 
 
 Auto-filled songs MUST be added to the bottom of the queue and MUST sort below any guest-added song, so that guest adds and upvotes always take precedence. Auto-filled songs are ordinary queue entries that guests may also vote on.
 
-Because the refill chain ends in a Spotify search backstop, refill MUST yield a next song whenever Spotify is reachable; the system MUST stop or pause and show the "Warteschlange ist leer" state only when every source including search genuinely yields nothing. Refill MUST be evaluated server-side after a track advance or after a song starts.
+Because the refill chain ends in a Spotify search backstop, refill MUST yield a next song whenever Spotify is reachable; the system MUST stop or pause and show the "Warteschlange ist leer" state only when every source including search genuinely yields nothing. Refill MUST be evaluated server-side when the TV player asks for a preload about 3 seconds before the playing song ends (`POST /track/prepare-next`) and on a track advance. It MUST NOT happen right after a song starts, so that guests can add their own songs while it plays; this applies to Spotify and local folder parties alike, including the first song of a party.
 
 #### Scenario: Last guest song finishes, default playlist set
 - GIVEN the party has a default playlist set
@@ -142,6 +142,12 @@ Because the refill chain ends in a Spotify search backstop, refill MUST yield a 
 - WHEN the playing song ends with no other guest songs queued
 - THEN the dashboard displays "Warteschlange ist leer"
 - AND no further song starts automatically
+
+#### Scenario: First song of a local party is not followed by an instant refill
+- GIVEN a local folder party whose TV player is ready and whose queue is empty
+- WHEN a guest adds one song and it starts playing
+- THEN the queue shows only that song
+- AND no auto-filled song is added until about 3 seconds before that song ends
 
 ### Requirement: Spotify Player Disconnects When Party Ends
 When the startpage (TV/dashboard) receives a `party-ended` SSE event or is otherwise navigated away from, the Spotify Web Playback SDK player MUST be paused and disconnected before navigation completes so that no audio continues on the device after the party is over.
