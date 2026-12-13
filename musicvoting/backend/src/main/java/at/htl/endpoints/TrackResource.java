@@ -98,19 +98,6 @@ public class TrackResource {
         return provider(party).play(party, body.get("uri"));
     }
 
-    @POST
-    @Path("/saveToPlaylist")
-    @HostOnly
-    public Response saveToPlaylist(List<String> uris) {
-        if (uris == null || uris.isEmpty()) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity("{\"error\":\"No tracks provided\"}")
-                    .build();
-        }
-        Party party = resolveParty();
-        return provider(party).overwritePlaylist(party, uris);
-    }
-
     @GET
     @Path("/queue")
     public Response getQueue(@QueryParam("deviceId") String deviceId) {

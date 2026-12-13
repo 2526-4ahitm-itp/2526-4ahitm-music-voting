@@ -21,8 +21,6 @@ public interface MusicProvider {
 
     Response play(Party party, String uri);
 
-    Response overwritePlaylist(Party party, List<String> uris);
-
     List<Map<String, Object>> getQueue(Party party);
 
     Response addTracksToPlaylist(Party party, List<String> uris);

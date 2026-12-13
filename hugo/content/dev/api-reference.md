@@ -43,7 +43,6 @@ Mit 🔒 markierte Endpunkte sind `@HostOnly` und erfordern den Header
 | `GET` | `/current` | Aktueller Track inkl. `isPlaying`, `progressMs`, `deviceActive`. |
 | `POST` | `/progress` | Fortschritts-Relay des TV-Players (`{position,duration,paused}`); best-effort. |
 | `PUT` | `/play` 🔒 | Konkreten Track abspielen. |
-| `POST` | `/saveToPlaylist` 🔒 | Tracks in eine Spotify-Playlist sichern. |
 
 ## Blocklist — `/api/party/{partyId}/blocklist`
 

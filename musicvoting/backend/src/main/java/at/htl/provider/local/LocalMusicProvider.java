@@ -174,12 +174,6 @@ public class LocalMusicProvider implements MusicProvider {
         return queueQueries.toggleVote(party.id().value(), trackUri, deviceId);
     }
 
-    /** Local parties have no external playlist to write; accepted as a no-op. */
-    @Override
-    public Response overwritePlaylist(Party party, List<String> uris) {
-        return Response.ok(Map.of("status", "ignored")).build();
-    }
-
     // --- playback on the TV ---
 
     /**
