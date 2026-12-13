@@ -3,7 +3,6 @@ package at.htl.provider.spotify;
 import at.htl.domain.Party;
 import at.htl.domain.PartyEntity;
 import at.htl.domain.QueueEntry;
-import at.htl.domain.Vote;
 import at.htl.endpoints.LoginEvent;
 import at.htl.endpoints.LoginEventBus;
 import at.htl.provider.MusicProvider;
@@ -553,34 +552,6 @@ public class SpotifyMusicProvider implements MusicProvider {
      */
     public static boolean isKnownNonPremium(Optional<String> product) {
         return product.isPresent() && !"premium".equalsIgnoreCase(product.get());
-    }
-
-    @Override
-    @Transactional
-    public Response overwritePlaylist(Party party, List<String> uris) {
-        try {
-            QueueEntry.delete("partyId", party.id().value());
-
-            for (String uri : uris) {
-                String trackId = uri.contains(":") ? uri.substring(uri.lastIndexOf(":") + 1) : uri;
-                Map<String, Object> meta = fetchTrackMetadata(party, trackId);
-
-                QueueEntry entry = new QueueEntry();
-                entry.partyId = party.id().value();
-                entry.trackUri = uri;
-                entry.trackName = (String) meta.get("name");
-                entry.artistName = parseArtistName(meta);
-                entry.albumName = parseAlbumName(meta);
-                entry.imageUrl = parseImageUrl(meta);
-                entry.durationMs = meta.get("duration_ms") instanceof Number n ? n.intValue() : null;
-                entry.addedAt = OffsetDateTime.now();
-                entry.persist();
-            }
-
-            return Response.ok(Map.of("status", "overwritten")).build();
-        } catch (Exception e) {
-            return propagateOrUnexpected("Das Speichern der Playlist", e);
-        }
     }
 
     @Override

@@ -172,36 +172,6 @@ class TrackResourceTest {
                 .statusCode(204);
     }
 
-    // ---------- saveToPlaylist ----------
-
-    @Test
-    void saveToPlaylist_withEmptyList_returnsBadRequest() {
-        Party party = registerSpotifyParty("10006", "20006");
-
-        given()
-                .header("Authorization", "Bearer 20006")
-                .contentType(ContentType.JSON)
-                .body(List.of())
-                .when().post("/api/party/{partyId}/track/saveToPlaylist", party.id().value())
-                .then()
-                .statusCode(400);
-    }
-
-    @Test
-    void saveToPlaylist_withUris_delegatesToProvider() {
-        Party party = registerSpotifyParty("10007", "20007");
-        when(spotifyMusicProvider.overwritePlaylist(eq(party), eq(List.of("spotify:track:a", "spotify:track:b"))))
-                .thenReturn(Response.ok().build());
-
-        given()
-                .header("Authorization", "Bearer 20007")
-                .contentType(ContentType.JSON)
-                .body(List.of("spotify:track:a", "spotify:track:b"))
-                .when().post("/api/party/{partyId}/track/saveToPlaylist", party.id().value())
-                .then()
-                .statusCode(200);
-    }
-
     // ---------- getQueue ----------
 
     @Test
