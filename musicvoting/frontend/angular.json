@@ -83,6 +83,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "chromaprint.wasm",
+                "input": "node_modules/@unimusic/chromaprint/dist",
+                "output": "/"
               }
             ],
             "styles": [
