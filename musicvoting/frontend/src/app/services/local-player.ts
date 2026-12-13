@@ -91,6 +91,8 @@ export class LocalPlayerService {
       return false;
     } finally {
       audio.removeAttribute('src');
+      // The probe's events stored its ~50 ms length; it is no song, so leave no length behind.
+      this.state.update(s => ({ ...s, positionMs: 0, durationMs: 0 }));
     }
   }
 
@@ -125,7 +127,10 @@ export class LocalPlayerService {
         if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
         this.objectUrl = URL.createObjectURL(file);
         this.audio.src = this.objectUrl;
-        this.state.update(s => ({ ...s, trackId }));
+        // Forget the length and position of the previous sound: until the new file's metadata is
+        // loaded, a stale short length (e.g. the ~50 ms silent probe) made the TV think the song
+        // was about to end and preload an auto-fill song right at its start.
+        this.state.update(s => ({ ...s, trackId, positionMs: 0, durationMs: 0 }));
       }
       this.audio.currentTime = Math.max(0, positionMs / 1000);
       await this.audio.play();
