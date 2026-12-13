@@ -12,6 +12,7 @@ import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.Optional;
 
+/** Party life cycle operations that touch several stores (memory, database, SSE). */
 @ApplicationScoped
 public class PartyService {
 
@@ -36,6 +37,10 @@ public class PartyService {
         }
     }
 
+    /**
+     * Ends a party: deletes its queue and blocklist, drops the Spotify token, marks the row as
+     * ended, removes it from memory and sends {@code party-ended}, so every client leaves.
+     */
     @Transactional
     public void endParty(PartyId partyId) {
         QueueEntry.delete("partyId", partyId.value());

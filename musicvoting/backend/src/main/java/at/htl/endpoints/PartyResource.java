@@ -21,6 +21,7 @@ import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.util.Map;
 
+/** Creating, joining and ending parties ({@code /api/party}). */
 @Path("/party")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
@@ -37,6 +38,11 @@ public class PartyResource {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
+    /**
+     * Creates a party for {@code {provider}} ({@code spotify} or {@code local}) and answers with
+     * its id, the guest PIN, the host PIN and the join URL. Anyone may create a party; the host
+     * PIN in the answer is the host's key for all host-only calls.
+     */
     @POST
     @Transactional
     public Response create(Map<String, String> body) {
@@ -79,6 +85,7 @@ public class PartyResource {
                 .build();
     }
 
+    /** Host only: ends the party (see {@link PartyService#endParty}). */
     @DELETE
     @Path("/{id}")
     @Transactional
@@ -93,6 +100,10 @@ public class PartyResource {
         return Response.noContent().build();
     }
 
+    /**
+     * Host only: sets the playlist the auto-refill takes songs from first; an empty
+     * {@code playlistId} removes it.
+     */
     @PUT
     @Path("/{id}/default-playlist")
     @Transactional
@@ -118,6 +129,10 @@ public class PartyResource {
         return Response.ok(Map.of("defaultPlaylistId", playlistId == null ? "" : playlistId)).build();
     }
 
+    /**
+     * Guest join by PIN (typed code or QR link): answers with the party id, 404 if no running
+     * party has this PIN.
+     */
     @GET
     @Path("/join/{pin}")
     public Response join(@PathParam("pin") String pin) {
@@ -126,6 +141,10 @@ public class PartyResource {
                 .orElse(Response.status(Response.Status.NOT_FOUND).build());
     }
 
+    /**
+     * The host opens the party on another device with the host PIN; answers with the party id
+     * and the guest PIN.
+     */
     @GET
     @Path("/host-join/{hostPin}")
     public Response hostJoin(@PathParam("hostPin") String hostPin) {
@@ -134,6 +153,7 @@ public class PartyResource {
                 .orElse(Response.status(Response.Status.NOT_FOUND).build());
     }
 
+    /** Basic data of a running party: id, guest PIN, provider and host PIN. */
     @GET
     @Path("/{id}")
     public Response get(@PathParam("id") String id) {
@@ -152,6 +172,7 @@ public class PartyResource {
         return Response.ok(result).build();
     }
 
+    /** QR code (PNG, 300 x 300) with the join URL, shown on the TV so guests can scan it. */
     @GET
     @Path("/{id}/qr")
     @Produces("image/png")

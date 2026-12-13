@@ -15,6 +15,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Map;
 
+/**
+ * The host's Spotify connection of a party ({@code /api/party/{partyId}/spotify}): login link,
+ * login status, access token and the TV player's device id.
+ */
 @Path("/party/{partyId}/spotify")
 @Produces(MediaType.APPLICATION_JSON)
 public class SpotifyTokenResource {
@@ -63,6 +67,7 @@ public class SpotifyTokenResource {
         return spotifyMusicProvider.getValidAccessToken(resolveParty());
     }
 
+    /** Host only: the host's own Spotify playlists, for choosing the default playlist. */
     @GET
     @Path("/playlists")
     @HostOnly
@@ -71,6 +76,10 @@ public class SpotifyTokenResource {
         return Response.ok(Map.of("playlists", spotifyMusicProvider.listHostPlaylists(party))).build();
     }
 
+    /**
+     * Whether the host is logged in to Spotify. For iOS the login only counts on the device that
+     * did it ({@code X-Install-Id} must match), so another iPhone does not look logged in.
+     */
     @GET
     @Path("/status")
     public Map<String, Boolean> status(
@@ -100,6 +109,7 @@ public class SpotifyTokenResource {
         return Map.of("loggedIn", loggedIn);
     }
 
+    /** Host only: the registered device id of the TV player, 404 if none is registered yet. */
     @GET
     @Path("/deviceId")
     @HostOnly
@@ -139,6 +149,11 @@ public class SpotifyTokenResource {
         return Response.ok(Map.of("status", "Device ID gesetzt")).build();
     }
 
+    /**
+     * Redirects to Spotify's login page. The {@code state} carries the source and party id
+     * ({@code web:<partyId>} or {@code ios:<installationId>:<partyId>}), so the callback knows
+     * which party the login belongs to and where to send the host back.
+     */
     @GET
     @Path("/login")
     public Response login(

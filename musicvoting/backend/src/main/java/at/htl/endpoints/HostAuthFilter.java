@@ -11,6 +11,11 @@ import jakarta.ws.rs.ext.Provider;
 
 import java.util.Optional;
 
+/**
+ * Checks the host PIN for every {@link HostOnly} endpoint: 404 if the party does not exist,
+ * 401 without a bearer token, 403 with a wrong one. The party id comes from the path parameter
+ * {@code partyId} or {@code id}.
+ */
 @Provider
 @HostOnly
 public class HostAuthFilter implements ContainerRequestFilter {

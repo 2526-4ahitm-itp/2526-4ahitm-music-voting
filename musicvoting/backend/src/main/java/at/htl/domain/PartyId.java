@@ -3,6 +3,7 @@ package at.htl.domain;
 import java.util.Objects;
 import java.util.UUID;
 
+/** Typed id of a party (a UUID string), so ids cannot be mixed up with PINs or other strings. */
 public final class PartyId {
 
     private final String value;
@@ -15,6 +16,7 @@ public final class PartyId {
         return new PartyId(value);
     }
 
+    /** A new random UUID: party ids appear in URLs and must not be guessable. */
     public static PartyId newRandom() {
         return new PartyId(UUID.randomUUID().toString());
     }

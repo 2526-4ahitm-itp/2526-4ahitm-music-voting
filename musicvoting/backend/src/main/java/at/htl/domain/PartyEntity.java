@@ -7,6 +7,11 @@ import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Database row of a party (table {@code party}). Ending a party only sets {@code endedAt}; the
+ * row is deleted a month later by {@link at.htl.scheduler.PartyExpiryScheduler}. See
+ * {@link Party} for the in-memory counterpart.
+ */
 @Entity
 @Table(name = "party")
 public class PartyEntity extends PanacheEntityBase {
@@ -44,6 +49,7 @@ public class PartyEntity extends PanacheEntityBase {
     @Column(name = "spotify_refresh_token")
     public String spotifyRefreshToken;
 
+    /** Only running parties: an ended party's PIN may be given out again. */
     public static Optional<PartyEntity> findByPin(String pin) {
         return find("pin = ?1 and endedAt is null", pin).firstResultOptional();
     }

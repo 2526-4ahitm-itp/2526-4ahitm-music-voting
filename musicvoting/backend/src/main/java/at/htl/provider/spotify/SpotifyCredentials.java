@@ -3,6 +3,12 @@ package at.htl.provider.spotify;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicReference;
 
+/**
+ * Spotify login state of one party, kept in memory: access and refresh token, the TV player's
+ * device id and the last known playback state. Atomic references, because the SSE, scheduler
+ * and request threads read and update them concurrently. Only the refresh token is also stored
+ * in the database, so the host stays logged in after a backend restart.
+ */
 public class SpotifyCredentials {
 
     private final AtomicReference<String> token = new AtomicReference<>("");

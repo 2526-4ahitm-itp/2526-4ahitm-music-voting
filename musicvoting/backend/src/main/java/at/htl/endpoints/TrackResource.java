@@ -17,6 +17,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
 
+/**
+ * Queue and playback endpoints of a party ({@code /api/party/{partyId}/track}). They delegate to
+ * the party's {@link MusicProvider} and publish SSE events ({@code queue-updated},
+ * {@code track-changed}, {@code vote-updated}, {@code progress}) so all clients stay in sync.
+ */
 @Path("/party/{partyId}/track")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
@@ -79,6 +84,7 @@ public class TrackResource {
         return provider(party).suggestTracks(party, "guest".equalsIgnoreCase(audience));
     }
 
+    /** Metadata of one track. */
     @GET
     @Path("/{id}")
     public Response getTrack(@PathParam("id") String id) {
@@ -86,6 +92,7 @@ public class TrackResource {
         return provider(party).getTrack(party, id);
     }
 
+    /** Host only: plays {@code {uri}} right away without changing the queue. */
     @PUT
     @Path("/play")
     @HostOnly
@@ -98,6 +105,9 @@ public class TrackResource {
         return provider(party).play(party, body.get("uri"));
     }
 
+    /**
+     * The queue; with a guest's {@code deviceId} each song also says whether this guest liked it.
+     */
     @GET
     @Path("/queue")
     public Response getQueue(@QueryParam("deviceId") String deviceId) {
@@ -159,6 +169,7 @@ public class TrackResource {
         return response;
     }
 
+    /** Host only: removes the waiting song {@code {uri}} and sends {@code queue-updated}. */
     @DELETE
     @Path("/remove")
     @HostOnly
@@ -221,6 +232,10 @@ public class TrackResource {
         return 0;
     }
 
+    /**
+     * Host only (TV player or skip button): advances to the next song and sends
+     * {@code track-changed}.
+     */
     @POST
     @Path("/next")
     @HostOnly
@@ -251,6 +266,7 @@ public class TrackResource {
         return Response.noContent().build();
     }
 
+    /** Host only: pauses the current song. */
     @POST
     @Path("/pause")
     @HostOnly
@@ -259,6 +275,7 @@ public class TrackResource {
         return provider(party).pausePlayback(party);
     }
 
+    /** Host only: continues the current song where it was paused. */
     @POST
     @Path("/resume")
     @HostOnly
@@ -267,6 +284,10 @@ public class TrackResource {
         return provider(party).resumePlayback(party);
     }
 
+    /**
+     * Host only: the first Play of the party, starts the first queued song and sends
+     * {@code track-changed}.
+     */
     @POST
     @Path("/start")
     @HostOnly
@@ -283,6 +304,11 @@ public class TrackResource {
         return response;
     }
 
+    /**
+     * The current song plus {@code deviceActive}: whether a playback device is ready (Spotify:
+     * the TV registered its device id; local folder: the TV unlocked audio). The dashboard keeps
+     * Play disabled while it is false.
+     */
     @GET
     @Path("/current")
     @SuppressWarnings("unchecked")
@@ -311,6 +337,10 @@ public class TrackResource {
         return providerResponse;
     }
 
+    /**
+     * Likes or un-likes {@code {uri}} for {@code {deviceId}} and sends {@code vote-updated}, so
+     * every client re-sorts its queue.
+     */
     @POST
     @Path("/vote")
     public Response toggleVote(Map<String, String> body) {

@@ -11,12 +11,14 @@ import jakarta.transaction.Transactional;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+/** Hourly clean-up, so forgotten parties do not stay open and old data does not pile up. */
 @ApplicationScoped
 public class PartyExpiryScheduler {
 
     @Inject
     PartyService partyService;
 
+    /** Ends parties that are still open two days after they were created. */
     @Scheduled(every = "1h")
     void autoEndStaleParties() {
         OffsetDateTime threshold = OffsetDateTime.now().minusDays(2);
@@ -26,6 +28,7 @@ public class PartyExpiryScheduler {
         }
     }
 
+    /** Deletes parties that ended over a month ago (their data goes via ON DELETE CASCADE). */
     @Scheduled(every = "1h")
     @Transactional
     void deleteOldEndedParties() {

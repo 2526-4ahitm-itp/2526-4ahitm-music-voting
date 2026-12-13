@@ -42,6 +42,12 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+/**
+ * {@link MusicProvider} for Spotify parties. Search, metadata and playback go through the Spotify
+ * Web API with the host's token; the music itself plays in the TV browser via the Web Playback
+ * SDK. The queue lives in our database, not in Spotify, so likes and the guest-first order work.
+ * Also handles the default playlist, the auto-refill chain and the host's Spotify login tokens.
+ */
 @ApplicationScoped
 public class SpotifyMusicProvider implements MusicProvider {
 
@@ -726,6 +732,11 @@ public class SpotifyMusicProvider implements MusicProvider {
         }
     }
 
+    /**
+     * Called when the TV registers (again) as playback device, e.g. after a reload: transfers
+     * playback to it and continues the current song at its position, so the party does not fall
+     * silent or jump to another song.
+     */
     @Transactional
     public void restoreCurrentTrackOnDevice(Party party, String deviceId) {
         try {

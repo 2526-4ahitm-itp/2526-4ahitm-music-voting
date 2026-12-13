@@ -25,6 +25,10 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 
+/**
+ * Endpoints Spotify and the clients call outside a party path ({@code /api/spotify}): the OAuth
+ * callbacks after the host's login and the server-sent event stream.
+ */
 @Path("/spotify")
 @Produces(MediaType.APPLICATION_JSON)
 public class SpotifyCallbackResource {
@@ -59,6 +63,10 @@ public class SpotifyCallbackResource {
     @ConfigProperty(name = "spotify.ios.redirect.uri", defaultValue = "musicvotingapp://callback")
     String iosRedirectUri;
 
+    /**
+     * Spotify redirects here after the host logged in on the web: exchanges {@code code} for
+     * tokens, rejects non-Premium accounts and sends the host back to the web app.
+     */
     @GET
     @Path("/callback")
     public Response callback(@QueryParam("code") String code, @QueryParam("state") String state) {
@@ -135,6 +143,10 @@ public class SpotifyCallbackResource {
         }
     }
 
+    /**
+     * Same as {@link #callback} for the iOS app, which receives the redirect itself and forwards
+     * the code here; the login is bound to the app's {@code X-Install-Id}.
+     */
     @GET
     @Path("/ios/callback")
     public Response iosCallback(
@@ -221,6 +233,10 @@ public class SpotifyCallbackResource {
         }
     }
 
+    /**
+     * The server-sent event stream. Web clients get the events of their {@code partyId}; iOS
+     * clients additionally get login events of their own installation only.
+     */
     @GET
     @Path("/events")
     @Produces(MediaType.SERVER_SENT_EVENTS)

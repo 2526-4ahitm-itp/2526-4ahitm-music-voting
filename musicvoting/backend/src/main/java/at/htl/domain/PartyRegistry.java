@@ -5,11 +5,16 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Running parties by id. The map is the fast path; when a party is missing after a backend
+ * restart it is rebuilt from its {@link PartyEntity} row, so hosts and guests can reconnect.
+ */
 @ApplicationScoped
 public class PartyRegistry {
 
     private final ConcurrentHashMap<PartyId, Party> parties = new ConcurrentHashMap<>();
 
+    /** Memory only, without the database fallback; use {@link #findById} for requests. */
     public Optional<Party> find(PartyId id) {
         return Optional.ofNullable(parties.get(id));
     }
@@ -21,11 +26,13 @@ public class PartyRegistry {
         return PartyEntity.findActiveById(id).map(this::findOrReconstruct);
     }
 
+    /** The running party with this guest PIN (ended parties are not found). */
     public Optional<Party> findByPin(String pin) {
         return PartyEntity.findByPin(pin)
                 .map(this::findOrReconstruct);
     }
 
+    /** The running party with this host PIN, for the host joining from a second device. */
     public Optional<Party> findByHostPin(String hostPin) {
         return PartyEntity.findByHostPin(hostPin)
                 .map(this::findOrReconstruct);
@@ -48,6 +55,7 @@ public class PartyRegistry {
         return parties.get(id);
     }
 
+    /** @throws IllegalStateException if a party with the same id is already registered */
     public Party register(Party party) {
         Party existing = parties.putIfAbsent(party.id(), party);
         if (existing != null) {

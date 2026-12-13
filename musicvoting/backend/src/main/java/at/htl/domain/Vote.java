@@ -6,6 +6,10 @@ import jakarta.persistence.*;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+/**
+ * A guest's like of a queued song. A unique constraint on (queue entry, device id) enforces one
+ * like per guest and song; the votes go away with their queue entry.
+ */
 @Entity
 @Table(name = "vote")
 public class Vote extends PanacheEntityBase {
