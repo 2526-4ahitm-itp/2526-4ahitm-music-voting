@@ -54,10 +54,15 @@ export function extensionOf(path: string): string {
   return dot < 0 ? '' : path.slice(dot + 1).toLowerCase();
 }
 
+/** True for file types the scan looks at; everything else in the folder is ignored silently. */
 export function isAudioPath(path: string): boolean {
   return extensionOf(path) in AUDIO_TYPES;
 }
 
+/**
+ * Identifies a file of the folder across reloads: relative path plus size, so a file that was
+ * replaced by one with the same name but another size is read again.
+ */
 export function fileKeyOf(relativePath: string, size: number): string {
   return `${relativePath}|${size}`;
 }

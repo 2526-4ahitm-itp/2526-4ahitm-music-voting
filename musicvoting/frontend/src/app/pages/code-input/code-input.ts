@@ -60,6 +60,10 @@ export class CodeInput implements OnInit {
     }
   }
 
+  /**
+   * Accepts one digit per box and jumps to the next box; other characters are cleared with
+   * "Nur Zahlen erlaubt!".
+   */
   moveFocus(event: any, nextInput: HTMLInputElement) {
     this.showError = false;
     const value = event.target.value;
@@ -76,6 +80,7 @@ export class CodeInput implements OnInit {
     }
   }
 
+  /** Joins as soon as all 5 boxes hold a digit. */
   checkCode(event: any) {
     const value = event.target.value;
     if (value && !/^\d+$/.test(value)) {
@@ -93,6 +98,7 @@ export class CodeInput implements OnInit {
     }
   }
 
+  /** Backspace in an empty box goes back to the previous box. */
   handleDelete(event: KeyboardEvent, previousInput: HTMLInputElement | null) {
     this.showError = false;
     if (event.key === 'Backspace') {
@@ -103,6 +109,7 @@ export class CodeInput implements OnInit {
     }
   }
 
+  /** A pasted code is spread over the 5 boxes instead of landing in one. */
   handlePaste(event: ClipboardEvent) {
     event.preventDefault();
     const data = event.clipboardData?.getData('text');
@@ -111,6 +118,10 @@ export class CodeInput implements OnInit {
     }
   }
 
+  /**
+   * "Code aus Zwischenablage einfügen": reads the code from the clipboard (the browser may ask
+   * for permission).
+   */
   async pasteFromClipboard() {
     try {
       const text = await navigator.clipboard.readText();

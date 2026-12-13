@@ -128,6 +128,10 @@ export class TrackRecognitionService {
   private paused = false;
   private runId = 0;
 
+  /**
+   * Called by the TV player around a song start: fingerprinting decodes audio and could make
+   * the start stutter.
+   */
   pauseFingerprinting(paused: boolean): void {
     this.paused = paused;
   }

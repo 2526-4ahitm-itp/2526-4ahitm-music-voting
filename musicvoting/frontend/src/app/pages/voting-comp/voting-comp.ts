@@ -207,6 +207,7 @@ export class VotingComp implements OnInit, OnDestroy {
     if (this.welcomeTimer) clearTimeout(this.welcomeTimer);
   }
 
+  /** Reloads the queue with this guest's likes (`hasVoted`). */
   async loadPlaylist() {
     try {
       // getQueue completes without a value when no party is stored (e.g. after "Party verlassen"
@@ -407,6 +408,7 @@ export class VotingComp implements OnInit, OnDestroy {
     this.cdr?.detectChanges();
   }
 
+  /** Search input: the debounced search runs off `searchQuery`. */
   onSearch(event: Event) {
     const input = event.target as HTMLInputElement;
     // First letter typed over the suggestions: drop them at once, so they never stand under

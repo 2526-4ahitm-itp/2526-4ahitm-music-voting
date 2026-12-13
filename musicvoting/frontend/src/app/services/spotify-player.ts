@@ -5,6 +5,12 @@ import { PartyService } from './party.service';
 
 declare var Spotify: any;
 
+/**
+ * Spotify Web Playback SDK on the TV page, plus a few queue calls the pages share.
+ *
+ * Only `/startpage` creates the SDK player; on any other page it would register this browser as
+ * a Spotify device and take playback away from the TV.
+ */
 @Injectable({ providedIn: 'root' })
 export class SpotifyWebPlayerService {
   private player: any;
@@ -23,6 +29,7 @@ export class SpotifyWebPlayerService {
 
   constructor(private http: HttpClient, private partyService: PartyService) {}
 
+  /** State changes of the SDK player (track, position, paused). */
   getPlayerStatus(): Observable<any> {
     return this.playerStateSubject.asObservable();
   }
@@ -42,10 +49,19 @@ export class SpotifyWebPlayerService {
     }
   }
 
+  /**
+   * Fires after this browser added a song, so its own queue view reloads without waiting for SSE.
+   */
   getQueueUpdates(): Observable<void> {
     return this.queueUpdatedSubject.asObservable();
   }
 
+  /**
+   * Loads the SDK and connects the player with the host's token.
+   *
+   * @param registerPlaybackDevice true on the TV: send the device id to the backend, so playback
+   *                               goes to this browser
+   */
   async initPlayer(registerPlaybackDevice: boolean = false) {
     // Only initialize the Web Playback SDK on /startpage to prevent stealing active device.
     try {
@@ -182,6 +198,7 @@ export class SpotifyWebPlayerService {
     });
   }
 
+  /** Pauses and disconnects the player, so no music keeps playing after the party ended. */
   async disconnectPlayer(): Promise<void> {
     if (this.player) {
       try {
@@ -194,6 +211,7 @@ export class SpotifyWebPlayerService {
     }
   }
 
+  /** Starts the host's Spotify login for the current party (full page redirect). */
   login() {
     const id = this.partyService.currentPartyId;
     if (!id) {
@@ -219,6 +237,7 @@ export class SpotifyWebPlayerService {
     );
   }
 
+  /** The queue; with the guest's `deviceId` each song also says whether this guest liked it. */
   getQueue(deviceId?: string): Observable<any> {
     const id = this.partyService.currentPartyId;
     if (!id) { console.warn('getQueue: keine aktive Party'); return EMPTY; }
@@ -226,6 +245,7 @@ export class SpotifyWebPlayerService {
     return this.http.get<any>(`/api/party/${id}/track/queue${params}`);
   }
 
+  /** Likes a song for this guest, or takes the like back. */
   toggleVote(uri: string, deviceId: string): Observable<any> {
     const id = this.partyService.currentPartyId;
     if (!id) { console.warn('toggleVote: keine aktive Party'); return EMPTY; }

@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, map, tap } from 'rxjs';
 import { isPlatformBrowser } from '@angular/common';
 
+/** Answer of `POST /api/party`. `hostPin` is the host's key for all host-only requests. */
 export interface CreatePartyResponse {
   id: string;
   pin: string;
@@ -18,11 +19,13 @@ export interface PartyDetailsResponse {
   provider?: string;
 }
 
+/** Answer when the host opens the party on another device with the host PIN. */
 export interface HostJoinResponse {
   id: string;
   guestPin: string;
 }
 
+/** One of the host's own Spotify playlists, for choosing the default playlist. */
 export interface HostPlaylist {
   id: string;
   name: string;
@@ -33,6 +36,7 @@ export interface HostPlaylist {
 /** Kind of a party blocklist entry: a word (whole-word match), an artist (Spotify ID) or a song (track URI). */
 export type BlocklistKind = 'WORD' | 'ARTIST' | 'TRACK';
 
+/** A stored blocklist entry. `label`/`imageUrl` are only for display (artist or song name). */
 export interface BlocklistEntry {
   id: string;
   kind: BlocklistKind;
@@ -41,6 +45,7 @@ export interface BlocklistEntry {
   imageUrl: string | null;
 }
 
+/** What the blocklist page sends to add an entry. */
 export interface NewBlocklistEntry {
   kind: BlocklistKind;
   value: string;
@@ -48,12 +53,20 @@ export interface NewBlocklistEntry {
   imageUrl?: string | null;
 }
 
+/** Artist hit of the blocklist page's artist search. */
 export interface ArtistSearchResult {
   id: string;
   name: string;
   imageUrl: string | null;
 }
 
+/**
+ * The party this browser belongs to, and the party-level API calls.
+ *
+ * Party id, guest PIN, host PIN and provider are kept in localStorage, so a reload or a new tab
+ * stays in the party. A stored host PIN makes this device the host's: the HTTP interceptor sends
+ * it with every request.
+ */
 @Injectable({ providedIn: 'root' })
 export class PartyService {
   private readonly ID_KEY        = 'mv_party_id';
@@ -75,6 +88,11 @@ export class PartyService {
   get currentPin(): string | null     { return this.pin$.getValue(); }
   get currentHostPin(): string | null { return this.hostPin$.getValue(); }
 
+  /**
+   * Persistent anonymous guest id (voting spec "Persistent Device Identity"). Kept in
+   * localStorage and a cookie, so it survives when one of them is cleared; it identifies the
+   * guest for likes and the add limit.
+   */
   get deviceId(): string {
     let id = this.readStorage(this.DEVICE_ID_KEY) ?? this.readCookie(this.DEVICE_ID_KEY);
     if (!id) {
@@ -90,6 +108,7 @@ export class PartyService {
     this.writeStorage(this.ID_KEY, id);
   }
 
+  /** Creates a party (`'spotify'` or `'local'`) and makes this device the host of it. */
   createParty(provider: string): Observable<CreatePartyResponse> {
     return this.http.post<CreatePartyResponse>('/api/party', { provider }).pipe(
       tap(res => {
@@ -110,6 +129,7 @@ export class PartyService {
     this.writeStorage(this.PROVIDER_KEY, provider);
   }
 
+  /** Guest join with the 5-digit PIN; stores the party on success (404 for an unknown PIN). */
   resolvePin(pin: string): Observable<{ id: string }> {
     return this.http.get<{ id: string }>(`/api/party/join/${pin}`).pipe(
       tap(res => {
@@ -121,6 +141,9 @@ export class PartyService {
     );
   }
 
+  /**
+   * Host opens the party on this device with the host PIN; stores party, guest PIN and host PIN.
+   */
   resolveHostPin(hostPin: string): Observable<HostJoinResponse> {
     return this.http.get<HostJoinResponse>(`/api/party/host-join/${hostPin}`).pipe(
       tap(res => {
@@ -134,6 +157,9 @@ export class PartyService {
     );
   }
 
+  /**
+   * Loads the party and refreshes the stored PIN and provider (TV and host pages need it).
+   */
   getParty(id: string): Observable<PartyDetailsResponse> {
     return this.http.get<PartyDetailsResponse>(`/api/party/${id}`).pipe(
       tap(res => {
@@ -179,12 +205,14 @@ export class PartyService {
     );
   }
 
+  /** Host only: ends the party for everyone and forgets it on this device. */
   endParty(id: string): Observable<void> {
     return this.http.delete<void>(`/api/party/${id}`).pipe(
       tap(() => this.clearParty())
     );
   }
 
+  /** Forgets the party on this device (after it ended or the guest left). The `deviceId` stays. */
   clearParty(): void {
     this.partyId$.next(null);
     this.pin$.next(null);
