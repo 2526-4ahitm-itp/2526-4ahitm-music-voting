@@ -405,6 +405,94 @@ describe('Startpage', () => {
     });
   });
 
+  /*
+   * The TV asks for the auto-refill ("prepare-next") once per song, about 3 s before it ends —
+   * never at its start, so guests can add their own songs meanwhile (playback spec "Empty Queue
+   * Behavior", change fix-early-local-refill).
+   */
+  describe('prepare-next timing', () => {
+    const prepareCalls = () =>
+      http.post.calls.allArgs().filter(([url]) => String(url).endsWith('/track/prepare-next')).length;
+
+    beforeEach(() => {
+      (comp as any).partyId = 'party-1';
+      http.post.and.returnValue(of({}));
+    });
+
+    describe('local folder party (onLocalState)', () => {
+      const state = (trackId: string, positionMs: number, durationMs: number, paused = false) =>
+        (comp as any).onLocalState({ trackId, positionMs, durationMs, paused });
+
+      beforeEach(() => {
+        comp.isLocal = true;
+        comp.currentTrack = { uri: 'local:t1', duration_ms: 180_000 };
+      });
+
+      it('does not ask at the start of a song whose length is not loaded yet', () => {
+        state('t1', 0, 0);
+
+        expect(comp.currentDuration).toBe(180_000); // falls back to the queue's length
+        expect(prepareCalls()).toBe(0);
+      });
+
+      it('does not ask in the middle of a song', () => {
+        state('t1', 60_000, 180_000);
+
+        expect(prepareCalls()).toBe(0);
+      });
+
+      it('asks once in the last 3 seconds, even if the state repeats', () => {
+        state('t1', 177_500, 180_000);
+        state('t1', 178_500, 180_000);
+        state('t1', 179_500, 180_000);
+
+        expect(prepareCalls()).toBe(1);
+        expect(http.post).toHaveBeenCalledWith('/api/party/party-1/track/prepare-next', {});
+      });
+
+      it('does not ask while paused near the end', () => {
+        state('t1', 178_000, 180_000, true);
+
+        expect(prepareCalls()).toBe(0);
+      });
+
+      it('asks again for the next song', () => {
+        state('t1', 178_000, 180_000);
+        comp.currentTrack = { uri: 'local:t2', duration_ms: 200_000 };
+        state('t2', 0, 0);
+        state('t2', 198_000, 200_000);
+
+        expect(prepareCalls()).toBe(2);
+      });
+
+      it('ignores states without a track (e.g. the silent sound probe)', () => {
+        state(null as any, 0, 50);
+
+        expect(prepareCalls()).toBe(0);
+      });
+    });
+
+    describe('Spotify party (maybePrepareNext)', () => {
+      const sdkState = (position: number, duration: number) =>
+        ({ position, duration, track_window: { current_track: { uri: 'spotify:track:a' } } });
+
+      it('asks once in the last 3 seconds', () => {
+        (comp as any).maybePrepareNext(sdkState(178_000, 180_000), false);
+        (comp as any).maybePrepareNext(sdkState(179_000, 180_000), false);
+
+        expect(prepareCalls()).toBe(1);
+      });
+
+      it('does not ask earlier, while paused or without a duration', () => {
+        (comp as any).maybePrepareNext(sdkState(100_000, 180_000), false);
+        (comp as any).maybePrepareNext(sdkState(178_000, 180_000), true);
+        (comp as any).maybePrepareNext(sdkState(0, 0), false);
+
+        expect(prepareCalls()).toBe(0);
+      });
+    });
+  });
+
   describe('ngOnDestroy', () => {
     it('stops the timer, unsubscribes, closes the event source and disconnects the player', () => {
       comp.startProgressTimer();
