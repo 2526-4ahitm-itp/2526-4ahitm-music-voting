@@ -202,7 +202,7 @@ describe('HostDashboard', () => {
     });
   });
 
-  describe('onPlayPause / startParty', () => {
+  describe('onPlayPause', () => {
     it('does nothing without an active party', async () => {
       await comp.onPlayPause();
 
@@ -214,7 +214,7 @@ describe('HostDashboard', () => {
       http.post.and.returnValue(of({}));
       http.get.and.returnValue(of({}));
 
-      await comp.startParty();
+      await comp.onPlayPause();
 
       expect(http.post).toHaveBeenCalledWith('/api/party/party-1/track/start', {});
       expect(comp.partyStarted).toBe(true);
