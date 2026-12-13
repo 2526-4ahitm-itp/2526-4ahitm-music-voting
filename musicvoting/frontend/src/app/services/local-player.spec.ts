@@ -99,6 +99,44 @@ describe('LocalPlayerService (design D11)', () => {
     expect(await player.unlock()).toBeFalse();
     expect(api.playerReady).not.toHaveBeenCalled();
   });
+
+  /*
+   * Regression (change fix-early-local-refill): the TV asks for a preload ("prepare-next") when
+   * less than 3 s of a song are left. A length left over from the previous sound — the ~50 ms
+   * silent probe before the first song — made a just-started song look almost over, so a second
+   * song was auto-filled right after a guest added the first one.
+   */
+  it('a new song does not keep the length and position of the previous sound', async () => {
+    folder.fileForTrack.and.returnValue(new File(['x'], 'a.mp3'));
+    audio.duration = 0.05;
+    audio.currentTime = 0.05;
+    audio.dispatchEvent(new Event('loadedmetadata'));
+    expect(player.state().durationMs).toBe(50);
+
+    // The new file's metadata is not loaded yet when play() switches to it.
+    audio.duration = NaN;
+    await player.play('t1', 0);
+
+    expect(player.state().trackId).toBe('t1');
+    expect(player.state().durationMs).toBe(0);
+    expect(player.state().positionMs).toBe(0);
+  });
+
+  it('the silent probe of unlock() leaves no length behind', async () => {
+    api.playerReady.and.returnValue(of({ ready: true, current: null }));
+    audio.duration = 0.05;
+    audio.play.and.callFake(() => {
+      audio.paused = false;
+      audio.dispatchEvent(new Event('loadedmetadata'));
+      return Promise.resolve();
+    });
+
+    expect(await player.unlock()).toBeTrue();
+
+    expect(player.state().trackId).toBeNull();
+    expect(player.state().durationMs).toBe(0);
+    expect(player.state().positionMs).toBe(0);
+  });
 });
 
 /**
