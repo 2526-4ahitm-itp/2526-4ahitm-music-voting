@@ -6,6 +6,7 @@ import at.htl.provider.spotify.SpotifyMusicProvider;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+/** Picks the {@link MusicProvider} of a party, based on the provider chosen at creation. */
 @ApplicationScoped
 public class MusicProviderFactory {
 
@@ -15,6 +16,7 @@ public class MusicProviderFactory {
     @Inject
     LocalMusicProvider localMusicProvider;
 
+    /** @throws UnsupportedOperationException for YouTube parties, which are not implemented yet */
     public MusicProvider forParty(Party party) {
         return switch (party.providerKind()) {
             case SPOTIFY -> spotifyMusicProvider;

@@ -413,6 +413,9 @@ public class LocalMusicProvider implements MusicProvider {
         return t.coverUrl;
     }
 
+    /**
+     * Turns a queue uri {@code local:<trackId>} into the plain track id; other values stay as is.
+     */
     static String stripPrefix(String uri) {
         return uri != null && uri.startsWith(LocalTrack.URI_PREFIX) ? uri.substring(LocalTrack.URI_PREFIX.length()) : uri;
     }

@@ -5,6 +5,11 @@ import at.htl.provider.spotify.SpotifyCredentials;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * In-memory state of a running party, kept in {@link PartyRegistry}. Separate from
+ * {@link PartyEntity} on purpose: this class also holds what must not be stored, such as the
+ * Spotify access token and the refill history (playback spec "No Play History").
+ */
 public class Party {
 
     private final PartyId id;
@@ -29,6 +34,10 @@ public class Party {
     // reports readiness again on its next start click.
     private volatile boolean localPlayerReady;
 
+    /**
+     * @param pin     5-digit guest PIN (join code and QR link)
+     * @param hostPin PIN that authorizes host-only requests, see {@link at.htl.endpoints.HostOnly}
+     */
     public Party(PartyId id, ProviderKind providerKind, String pin, String hostPin) {
         this.id = id;
         this.providerKind = providerKind;
@@ -61,6 +70,7 @@ public class Party {
         this.defaultPlaylistId = defaultPlaylistId;
     }
 
+    /** Remembers an auto-filled track, so the refill does not add it again in this party. */
     public void recordAutoFilled(String trackUri) {
         if (trackUri != null && !trackUri.isBlank()) {
             autoFilledHistory.add(trackUri);
@@ -83,12 +93,14 @@ public class Party {
         return trackUri != null && (playedHistory.contains(trackUri) || autoFilledHistory.contains(trackUri));
     }
 
+    /** Remembers an artist the guests chose; the "similar songs" refill picks among these. */
     public void recordSeenArtist(String artistId) {
         if (artistId != null && !artistId.isBlank()) {
             seenArtistIds.add(artistId);
         }
     }
 
+    /** A copy, so the refill can iterate while new artists are recorded. */
     public Set<String> seenArtistIds() {
         return Set.copyOf(seenArtistIds);
     }

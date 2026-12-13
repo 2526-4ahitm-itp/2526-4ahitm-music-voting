@@ -80,6 +80,7 @@ public class LocalRecognitionWorker {
                 Map.of("source", "web", "partyId", partyId)));
     }
 
+    /** Stops the background AcoustID lookups when the application shuts down. */
     @PreDestroy
     void stop() {
         executor.shutdownNow();

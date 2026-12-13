@@ -6,6 +6,11 @@ import jakarta.persistence.*;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+/**
+ * One song in a party's queue (table {@code queue_entry}), including the currently playing one.
+ * Title, artist and cover are copied in when the song is added, so the queue loads without
+ * asking Spotify. {@code autofilled} marks songs the server added; they sort below guest songs.
+ */
 @Entity
 @Table(name = "queue_entry")
 public class QueueEntry extends PanacheEntityBase {

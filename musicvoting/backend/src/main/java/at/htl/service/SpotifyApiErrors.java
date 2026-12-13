@@ -12,6 +12,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Turns failed Spotify API calls into JSON errors with German messages for the clients,
+ * including rate limits ({@code retryAfterSeconds}) and missing Premium.
+ */
 public final class SpotifyApiErrors {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -28,6 +32,12 @@ public final class SpotifyApiErrors {
     private SpotifyApiErrors() {
     }
 
+    /**
+     * Builds the error answer for a failed Spotify response.
+     *
+     * @param actionLabel what was attempted, in German (e.g. "Das Starten der Wiedergabe"); it
+     *                    starts the user message
+     */
     public static Response buildResponse(HttpResponse<String> response, String actionLabel) {
         int status = response.statusCode();
         Integer retryAfterSeconds = extractRetryAfterSeconds(response.headers());
@@ -57,10 +67,12 @@ public final class SpotifyApiErrors {
                 .build();
     }
 
+    /** Same as {@link #buildResponse}, as an exception to abort deeper call chains. */
     public static WebApplicationException asException(HttpResponse<String> response, String actionLabel) {
         return new WebApplicationException(buildResponse(response, actionLabel));
     }
 
+    /** 500 answer for errors that are not Spotify responses (network, parsing, …). */
     public static Response unexpectedError(String actionLabel, Exception exception) {
         Map<String, Object> payload = new HashMap<>();
         payload.put("status", Response.Status.INTERNAL_SERVER_ERROR.getStatusCode());
