@@ -559,10 +559,6 @@ export class HostDashboard implements OnInit, OnDestroy {
     this.menuOpen = !this.menuOpen;
   }
 
-  startParty() {
-    this.onPlayPause();
-  }
-
   async onPlayPause() {
     if (!this.partyId) return;
     try {
