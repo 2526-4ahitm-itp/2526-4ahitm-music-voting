@@ -498,6 +498,69 @@ class LocalPartyTest {
         assertEquals(1, provider.getQueue(party).size());
     }
 
+    // --- prepare-next (preload ~3 s before a song ends, playback spec "Empty Queue Behavior") ---
+
+    /** A party with three folder songs, "One" queued by a guest and playing. Returns the track ids. */
+    private Map<String, String> partyPlayingOne(String[] p) {
+        Map<String, String> ids = upload(p, List.of(
+                file("a.mp3|1", "A", "One", null, "audio/mpeg", true),
+                file("b.mp3|2", "B", "Two", null, "audio/mpeg", true),
+                file("c.mp3|3", "C", "Three", null, "audio/mpeg", true)));
+        Party party = party(p[0]);
+        party.setLocalPlayerReady(true);
+        provider.addTracksToPlaylist(party, List.of("local:" + ids.get("a.mp3|1")));
+        provider.startFirstSongWithoutRemoving(party);
+        return ids;
+    }
+
+    private long autoFilledCount(String partyId) {
+        return QuarkusTransaction.requiringNew().call(() -> QueueEntry.count("partyId = ?1 and autofilled = true", partyId));
+    }
+
+    @Test
+    void prepareNext_withoutHostPin_isRejected() {
+        String[] p = newParty();
+        partyPlayingOne(p);
+
+        given().contentType(ContentType.JSON).when().post("/api/party/{id}/track/prepare-next", p[0])
+                .then().statusCode(401);
+        assertEquals(0, autoFilledCount(p[0]));
+    }
+
+    @Test
+    void prepareNext_whenNothingWaits_addsExactlyOneAutoFilledSong() {
+        String[] p = newParty();
+        partyPlayingOne(p);
+
+        given().header("Authorization", "Bearer " + p[1]).contentType(ContentType.JSON)
+                .when().post("/api/party/{id}/track/prepare-next", p[0])
+                .then().statusCode(204);
+        assertEquals(2, provider.getQueue(party(p[0])).size());
+        assertEquals(1, autoFilledCount(p[0]));
+
+        // A second preload for the same song adds nothing: a song is already waiting.
+        given().header("Authorization", "Bearer " + p[1]).contentType(ContentType.JSON)
+                .when().post("/api/party/{id}/track/prepare-next", p[0])
+                .then().statusCode(204);
+        assertEquals(2, provider.getQueue(party(p[0])).size());
+        assertEquals(1, autoFilledCount(p[0]));
+    }
+
+    @Test
+    void prepareNext_whileAGuestSongWaits_addsNothing() {
+        String[] p = newParty();
+        Map<String, String> ids = partyPlayingOne(p);
+        provider.addTracksToPlaylist(party(p[0]), List.of("local:" + ids.get("b.mp3|2")));
+
+        given().header("Authorization", "Bearer " + p[1]).contentType(ContentType.JSON)
+                .when().post("/api/party/{id}/track/prepare-next", p[0])
+                .then().statusCode(204);
+
+        List<Map<String, Object>> queue = provider.getQueue(party(p[0]));
+        assertEquals(List.of("One", "Two"), queue.stream().map(t -> t.get("name")).toList());
+        assertEquals(0, autoFilledCount(p[0]));
+    }
+
     @Test
     void emptyFolder_meansEmptyQueue() {
         String[] p = newParty();
