@@ -158,10 +158,12 @@ export class SelectBlocklist implements OnInit, OnDestroy {
     }
   }
 
+  /** Blocks an artist by its id, so every song with this artist is blocked. */
   addArtist(artist: ArtistSearchResult) {
     return this.add({ kind: 'ARTIST', value: artist.id, label: artist.name, imageUrl: artist.imageUrl });
   }
 
+  /** Blocks exactly this song (by its uri). */
   addSong(song: SongSearchResult) {
     return this.add({ kind: 'TRACK', value: song.uri, label: `${song.name} – ${song.artists}`, imageUrl: song.imageUrl });
   }
@@ -171,6 +173,7 @@ export class SelectBlocklist implements OnInit, OnDestroy {
     return this.entries.some(e => e.kind === kind && e.value === value);
   }
 
+  /** Removes an entry; the song or artist can be added by guests again. */
   async remove(entry: BlocklistEntry) {
     if (!this.partyId) return;
     this.error = null;

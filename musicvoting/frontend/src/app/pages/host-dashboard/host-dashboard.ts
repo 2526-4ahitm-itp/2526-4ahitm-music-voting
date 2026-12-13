@@ -434,10 +434,15 @@ export class HostDashboard implements OnInit, OnDestroy {
     endBtn?.focus();
   }
 
+  /** Opens the TV player in a new tab, e.g. on the laptop connected to the TV. */
   openPlayer() {
     window.open('/startpage', '_blank');
   }
 
+  /**
+   * Reloads the queue below the current song. Before the first Play the first queued song is
+   * shown as current, so the host sees what Play will start.
+   */
   async loadPlaylist() {
     if (!this.partyId) return;
     try {
@@ -474,6 +479,11 @@ export class HostDashboard implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * Loads the current song and whether a playback device is ready. Shortly after the host's own
+   * Play/Pause, the playback state from the server is ignored (`suppressPlaybackStateUntil`),
+   * because it may still be the old one and would flip the button back.
+   */
   async loadCurrentPlayback() {
     if (!this.partyId) return;
     try {
@@ -559,6 +569,10 @@ export class HostDashboard implements OnInit, OnDestroy {
     this.menuOpen = !this.menuOpen;
   }
 
+  /**
+   * Play button: the first press starts the party with the first queued song, later presses
+   * pause or resume.
+   */
   async onPlayPause() {
     if (!this.partyId) return;
     try {
@@ -594,6 +608,7 @@ export class HostDashboard implements OnInit, OnDestroy {
     }
   }
 
+  /** Plays the current song again from the start. */
   async onRestartCurrent() {
     if (!this.currentTrack?.uri || !this.partyId) return;
     try {
@@ -725,6 +740,7 @@ export class HostDashboard implements OnInit, OnDestroy {
     }
   }
 
+  /** Ends the party for everyone and goes back to the start page. */
   async endParty() {
     if (!this.partyId) return;
     try {

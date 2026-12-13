@@ -46,6 +46,10 @@ export class HostOptions {
     this.error.set(null);
   }
 
+  /**
+   * Opens the party on this device with the host PIN and continues to the chosen page
+   * (dashboard or player).
+   */
   async submitPin() {
     const trimmed = this.pin().trim();
     if (!trimmed) return;

@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, EMPTY } from 'rxjs';
 import { PartyService } from './party.service';
 
+/** Song search and suggestions of the current party, for guest and host pages. */
 @Injectable({ providedIn: 'root' })
 export class TrackService {
 

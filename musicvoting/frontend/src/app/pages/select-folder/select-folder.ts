@@ -88,6 +88,7 @@ export class SelectFolder implements OnInit, OnDestroy {
     this.router.navigate(['/select-blocklist']);
   }
 
+  /** Polled while the page is open, for the scan counters it shows. */
   async refreshStatus(): Promise<void> {
     if (!this.partyId) return;
     try {

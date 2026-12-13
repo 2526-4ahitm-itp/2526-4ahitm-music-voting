@@ -23,6 +23,12 @@ export type LocalStep = 'choose' | 'allow' | 'start' | 'none';
 /** How many queue entries the TV shows; the rest is summarised as "+ N weitere". */
 export const TV_QUEUE_LIMIT = 5;
 
+/**
+ * The TV page ("Player"): plays the music of the party and shows the current song, the queue
+ * and the QR code. Spotify parties play through the Web Playback SDK, local folder parties
+ * through {@link LocalPlayerService}. It advances the queue when a song ends and asks for the
+ * auto-refill shortly before that.
+ */
 @Component({
   selector: 'app-startpage',
   standalone: true,
@@ -247,6 +253,10 @@ export class Startpage implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * Spotify: reads the real position from the SDK once per second, updates the progress bar and
+   * relays it to the dashboard. Stops itself while paused.
+   */
   startProgressTimer() {
     if (this.progressInterval) return;
     this.progressInterval = setInterval(async () => {
@@ -334,6 +344,7 @@ export class Startpage implements OnInit, OnDestroy {
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
   }
 
+  /** Loads the song the backend considers current. */
   async loadCurrentTrack() {
     if (!this.partyId) return;
     try {
@@ -349,6 +360,11 @@ export class Startpage implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * Advances to the next song. `isAdvancing` stays set for 3 s after a success, because the
+   * SDK reports several end states for one song end and each would otherwise skip a song
+   * (playback spec).
+   */
   async playNext() {
     if (!this.partyId || this.isAdvancing) return;
     this.isAdvancing = true;
@@ -401,6 +417,7 @@ export class Startpage implements OnInit, OnDestroy {
     }
   }
 
+  /** Reloads the queue below the current song and animates rows that moved or got new likes. */
   async loadPlaylist() {
     if (!this.partyId) return;
     try {

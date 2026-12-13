@@ -125,20 +125,24 @@ export class MvLocalSongList implements OnInit {
     }
   }
 
+  /** The host's wording for why a song is hidden, or null if guests see it. */
   reason(t: HostLocalTrack): string | null {
     return STATUS_REASON[t.status];
   }
 
+  /** File name without folders, taken from the `fileKey` ("path|size"). */
   fileName(t: HostLocalTrack): string {
     const path = t.fileKey.slice(0, t.fileKey.lastIndexOf('|'));
     return path.slice(path.lastIndexOf('/') + 1);
   }
 
+  /** Opens the edit form of a song, or closes it when it is already open. */
   startEdit(t: HostLocalTrack): void {
     this.error.set(null);
     this.editing.set(this.editing() === t.id ? null : t.id);
   }
 
+  /** Saves the host's correction; artist and title are required, album is optional. */
   async save(event: Event, t: HostLocalTrack): Promise<void> {
     event.preventDefault();
     const form = event.target as HTMLFormElement;

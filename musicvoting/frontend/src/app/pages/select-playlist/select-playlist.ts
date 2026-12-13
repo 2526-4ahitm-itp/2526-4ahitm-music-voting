@@ -68,6 +68,7 @@ export class SelectPlaylist implements OnInit {
     }
   }
 
+  /** Saves the playlist as the party's default playlist (first source of the auto-refill). */
   async choose(playlist: HostPlaylist) {
     if (!this.partyId || this.isSaving) return;
     this.isSaving = true;
