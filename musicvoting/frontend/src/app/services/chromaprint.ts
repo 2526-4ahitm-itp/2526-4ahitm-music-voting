@@ -24,9 +24,17 @@ interface ChromaprintModule {
 
 let modulePromise: Promise<ChromaprintModule> | null = null;
 
+/**
+ * Loads the WebAssembly module once. `chromaprint.wasm` is copied to the root of the build
+ * (angular.json assets), so it is looked up relative to the page, not to the JS chunk: by
+ * default Emscripten looks next to the chunk, which only works while both share a folder
+ * (not in the Karma test run, where chunks are served from /base/).
+ */
 function loadModule(): Promise<ChromaprintModule> {
   modulePromise ??= import('@unimusic/chromaprint/dist/chromaprint.js')
-    .then(m => (m.default as unknown as () => Promise<ChromaprintModule>)());
+    .then(m => (m.default as unknown as (options: object) => Promise<ChromaprintModule>)({
+      locateFile: (path: string) => new URL(path, document.baseURI).href,
+    }));
   return modulePromise;
 }
 
