@@ -8,7 +8,7 @@ import { chromaprint } from './chromaprint';
 export const UPLOAD_BATCH = 200;
 /** Fingerprints sent per request. */
 export const FINGERPRINT_BATCH = 10;
-/** Bytes hashed for the cache key (design D4): fast even for large WAV files. */
+/** Bytes hashed for the checksum (design D4): fast even for large WAV files. */
 const HASH_BYTES = 1024 * 1024;
 /** Thumbnail edge in px (design D10). */
 const THUMB_PX = 200;
@@ -74,7 +74,7 @@ export function guessFromPath(relativePath: string): NameGuess {
   return { artist: null, title: null, album: null };
 }
 
-/** SHA-256 over the first 1 MB plus the size, hex encoded: the recognition cache key (design D4). */
+/** SHA-256 over the first 1 MB plus the size, hex encoded: finds identical files and is the recognition cache key (design D4). */
 export async function contentHash(file: Blob): Promise<string | null> {
   try {
     const head = await file.slice(0, HASH_BYTES).arrayBuffer();
@@ -112,7 +112,7 @@ async function thumbnail(data: Uint8Array, format: string): Promise<string | nul
 
 /**
  * Reads the chosen folder and fills the party catalogue (design D5): tags and names are
- * uploaded first so guests can search within seconds, then every file is fingerprinted in the
+ * uploaded first so guests can search within seconds, then songs without a name are fingerprinted in the
  * background and sent to the backend, which asks AcoustID. Files are only read, never changed.
  */
 @Injectable({ providedIn: 'root' })

@@ -60,7 +60,9 @@
           @if (noFingerprint()) {
             <p class="host-status">Erkennung per Fingerabdruck ist nicht eingerichtet.</p>
           }
-          <p class="folder-note">Die Erkennung läuft weiter, auch wenn du schon weitermachst.</p>
+          @if (recognitionRunning()) {
+            <p class="folder-note">Die Erkennung läuft weiter, auch wenn du schon weitermachst.</p>
+          }
         </section>
 
         <button class="host-btn songs-toggle" type="button" [attr.aria-expanded]="showSongs()" (click)="showSongs.set(!showSongs())">

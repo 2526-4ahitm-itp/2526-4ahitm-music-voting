@@ -2,7 +2,9 @@ package at.htl.provider.local;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -13,8 +15,15 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Looks up Chromaprint fingerprints at AcoustID (design D5). The API key lives only in the
@@ -27,9 +36,22 @@ public class AcoustIdClient {
     private static final Logger LOG = Logger.getLogger(AcoustIdClient.class);
     private static final String LOOKUP_URL = "https://api.acoustid.org/v2/lookup";
 
-    /** A recognised recording. {@code album} and the MusicBrainz ids may be null. */
+    /**
+     * A recognised recording. {@code album} and the MusicBrainz ids may be null;
+     * {@code releaseGroupId} is the release whose cover is shown, null without a cover.
+     */
     public record Match(String artist, String title, String album, String recordingId, String releaseGroupId) {
     }
+
+    /** Encoders and silence at the ends change the length by a few seconds. */
+    private static final int SAME_SECONDS = 5;
+    /** More than this and it is another recording (local-library spec). */
+    private static final int SIMILAR_SECONDS = 30;
+    private static final int TOO_DIFFERENT = 3;
+    private static final Set<String> REGULAR_TYPES = Set.of("Album", "Single", "EP");
+
+    @Inject
+    CoverArtClient coverArt;
 
     @ConfigProperty(name = "acoustid.api-key")
     Optional<String> apiKey;
@@ -57,15 +79,21 @@ public class AcoustIdClient {
         if (!isConfigured()) {
             return Optional.empty();
         }
-        // With album data requested, AcoustID drops title and artists for recordings without a
-        // known release (live check 2026-11-30, "Monkeys Spinning Monkeys"). So ask with album
-        // data first and, if the names are missing, once more for the recording alone.
-        Optional<Match> withAlbum = parseBestMatch(request(fingerprint, durationSeconds, "recordings releasegroups"),
-                durationSeconds, albumHint);
-        if (withAlbum.isPresent()) {
-            return withAlbum;
+        // With album data requested, AcoustID drops title and artists of recordings without a known
+        // release (live checks 2026-11-30 and 2026-12-15, where this hid "Adele - Hello" and a wrong
+        // recording won). So ask once more without album data and fill in the missing names.
+        JsonNode root = request(fingerprint, durationSeconds, "recordings releasegroups sources");
+        if (hasUnnamedRecording(root)) {
+            fillNames(root, request(fingerprint, durationSeconds, "recordings sources"));
         }
-        return parseBestMatch(request(fingerprint, durationSeconds, "recordings"), durationSeconds, albumHint);
+        JsonNode recording = bestRecording(root, durationSeconds);
+        if (recording == null) {
+            return Optional.empty();
+        }
+        List<JsonNode> groups = rankReleaseGroups(recording, albumHint);
+        String coverGroup = coverArt.firstWithCover(groups.stream()
+                .map(g -> g.path("id").asText("")).filter(id -> !id.isEmpty()).toList());
+        return Optional.of(toMatch(recording, groups, coverGroup));
     }
 
     /** One rate-limited lookup; throws on HTTP or API errors so the track stays pending. */
@@ -95,71 +123,133 @@ public class AcoustIdClient {
         return root;
     }
 
-    /**
-     * Picks the recording to use from a lookup response: the result with the highest score, and
-     * within it the recording whose duration is closest to the file; a release group whose title
-     * matches the album tag wins over the first one (design D5 step 3).
-     */
-    static Optional<Match> parseBestMatch(JsonNode root, int durationSeconds, String albumHint) {
-        if (root == null || !"ok".equals(root.path("status").asText())) {
-            LOG.debugf("AcoustID returned status %s", root == null ? null : root.path("status").asText());
-            return Optional.empty();
-        }
-        JsonNode bestResult = null;
+    /** True if a recording came without title or artist, see {@link #lookup}. */
+    static boolean hasUnnamedRecording(JsonNode root) {
         for (JsonNode result : root.path("results")) {
-            if (!result.path("recordings").isArray() || result.path("recordings").isEmpty()) {
-                continue;
-            }
-            if (bestResult == null || result.path("score").asDouble() > bestResult.path("score").asDouble()) {
-                bestResult = result;
-            }
-        }
-        if (bestResult == null) {
-            return Optional.empty();
-        }
-        JsonNode bestRecording = null;
-        long bestDiff = Long.MAX_VALUE;
-        for (JsonNode recording : bestResult.path("recordings")) {
-            if (recording.path("title").asText("").isBlank() || !recording.path("artists").isArray()) {
-                continue;
-            }
-            long diff = recording.has("duration")
-                    ? Math.abs(recording.path("duration").asLong() - durationSeconds)
-                    : Long.MAX_VALUE - 1;
-            if (bestRecording == null || diff < bestDiff) {
-                bestRecording = recording;
-                bestDiff = diff;
+            for (JsonNode recording : result.path("recordings")) {
+                if (!isNamed(recording)) {
+                    return true;
+                }
             }
         }
-        if (bestRecording == null) {
-            return Optional.empty();
+        return false;
+    }
+
+    /** Copies title, artists and duration from {@code names} to the unnamed recordings with the same id. */
+    static void fillNames(JsonNode root, JsonNode names) {
+        Map<String, JsonNode> byId = new HashMap<>();
+        for (JsonNode result : names.path("results")) {
+            for (JsonNode recording : result.path("recordings")) {
+                if (isNamed(recording)) {
+                    byId.put(recording.path("id").asText(), recording);
+                }
+            }
         }
+        for (JsonNode result : root.path("results")) {
+            for (JsonNode recording : result.path("recordings")) {
+                JsonNode named = byId.get(recording.path("id").asText());
+                if (named != null && !isNamed(recording) && recording instanceof ObjectNode target) {
+                    for (String field : List.of("title", "artists", "duration")) {
+                        if (named.has(field)) {
+                            target.set(field, named.get(field));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean isNamed(JsonNode recording) {
+        return !recording.path("title").asText("").isBlank() && !artistOf(recording).isEmpty();
+    }
+
+    /** "Helene Fischer feat. Kerstin Ott": all artists with their join phrases. */
+    private static String artistOf(JsonNode recording) {
         StringBuilder artist = new StringBuilder();
-        for (JsonNode a : bestRecording.path("artists")) {
+        for (JsonNode a : recording.path("artists")) {
             artist.append(a.path("name").asText(""));
             artist.append(a.path("joinphrase").asText(""));
         }
-        JsonNode releaseGroup = null;
-        String hint = albumHint == null ? "" : albumHint.trim().toLowerCase(Locale.ROOT);
-        for (JsonNode rg : bestRecording.path("releasegroups")) {
-            if (releaseGroup == null) {
-                releaseGroup = rg;
+        return artist.toString().trim();
+    }
+
+    /**
+     * Picks the recording to use from a lookup response (change fingerprint-only-unknown-songs, D3).
+     * AcoustID sometimes links unrelated songs to one fingerprint, so a recording of a clearly
+     * different length is never used; among the fitting ones, most sources means most reliable.
+     *
+     * @return null when no recording fits: an unknown song is better than a wrong one
+     */
+    static JsonNode bestRecording(JsonNode root, int durationSeconds) {
+        if (root == null || !"ok".equals(root.path("status").asText())) {
+            return null;
+        }
+        List<JsonNode> results = new ArrayList<>();
+        root.path("results").forEach(results::add);
+        results.sort(Comparator.comparingDouble((JsonNode r) -> r.path("score").asDouble()).reversed());
+        for (JsonNode result : results) {
+            List<JsonNode> fitting = new ArrayList<>();
+            for (JsonNode recording : result.path("recordings")) {
+                if (isNamed(recording) && durationRank(recording, durationSeconds) < TOO_DIFFERENT) {
+                    fitting.add(recording);
+                }
             }
-            if (!hint.isEmpty() && rg.path("title").asText("").toLowerCase(Locale.ROOT).equals(hint)) {
-                releaseGroup = rg;
-                break;
+            Optional<JsonNode> best = fitting.stream().min(
+                    Comparator.comparingInt((JsonNode r) -> durationRank(r, durationSeconds))
+                            .thenComparing(r -> r.path("sources").asInt(1), Comparator.reverseOrder())
+                            .thenComparingDouble(r -> Math.abs(r.path("duration").asDouble() - durationSeconds)));
+            if (best.isPresent()) {
+                return best.get();
             }
         }
-        String artistName = artist.toString().trim();
-        if (artistName.isEmpty()) {
-            return Optional.empty();
+        return null;
+    }
+
+    /** 0 = same length, 1 = similar, 2 = unknown, {@link #TOO_DIFFERENT} = another recording. */
+    private static int durationRank(JsonNode recording, int durationSeconds) {
+        if (!recording.has("duration") || durationSeconds <= 0) {
+            return 2;
         }
-        return Optional.of(new Match(
-                artistName,
-                bestRecording.path("title").asText(),
-                releaseGroup == null ? null : releaseGroup.path("title").asText(null),
-                bestRecording.path("id").asText(null),
-                releaseGroup == null ? null : releaseGroup.path("id").asText(null)));
+        double diff = Math.abs(recording.path("duration").asDouble() - durationSeconds);
+        return diff <= SAME_SECONDS ? 0 : diff <= SIMILAR_SECONDS ? 1 : TOO_DIFFERENT;
+    }
+
+    /**
+     * Albums of a recording, best first (D4): the album from the file's tags, then regular releases
+     * of the song's artist. AcoustID's own order often starts with a sampler.
+     */
+    static List<JsonNode> rankReleaseGroups(JsonNode recording, String albumHint) {
+        String hint = albumHint == null ? "" : albumHint.trim();
+        Set<String> artists = new HashSet<>();
+        recording.path("artists").forEach(a -> artists.add(a.path("name").asText("").toLowerCase(Locale.ROOT)));
+        List<JsonNode> groups = new ArrayList<>();
+        recording.path("releasegroups").forEach(groups::add);
+        // The sort is stable: equally good releases keep AcoustID's order.
+        groups.sort(Comparator
+                .comparingInt((JsonNode g) -> !hint.isEmpty() && g.path("title").asText("").equalsIgnoreCase(hint) ? 0 : 1)
+                .thenComparingInt(g -> isByOneOf(g, artists) ? 0 : 1)
+                .thenComparingInt(g -> g.path("secondarytypes").isEmpty() ? 0 : 1)
+                .thenComparingInt(g -> REGULAR_TYPES.contains(g.path("type").asText("")) ? 0 : 1));
+        return groups;
+    }
+
+    private static boolean isByOneOf(JsonNode releaseGroup, Set<String> artists) {
+        for (JsonNode a : releaseGroup.path("artists")) {
+            if (artists.contains(a.path("name").asText("").toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Builds the match: album = best release, release group = the one whose cover is shown. */
+    static Match toMatch(JsonNode recording, List<JsonNode> rankedGroups, String coverGroupId) {
+        return new Match(
+                artistOf(recording),
+                recording.path("title").asText(),
+                rankedGroups.isEmpty() ? null : rankedGroups.get(0).path("title").asText(null),
+                recording.path("id").asText(null),
+                coverGroupId);
     }
 
     private static String enc(String value) {

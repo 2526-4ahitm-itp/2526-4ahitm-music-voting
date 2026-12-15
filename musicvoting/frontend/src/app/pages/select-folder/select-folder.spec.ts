@@ -73,6 +73,17 @@ describe('SelectFolder (local-library spec "Host Chooses a Music Folder During S
     fixture.destroy();
   });
 
+  it('says that recognition continues only while songs are looked up', async () => {
+    const note = 'Die Erkennung läuft weiter, auch wenn du schon weitermachst.';
+    for (const [pending, configured, shown] of [[2, true, true], [0, true, false], [2, false, false]] as const) {
+      const fixture = await render(1, configured);
+      fixture.componentInstance.status.set({ ...status(1, configured), fingerprintPending: pending });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent.includes(note)).toBe(shown);
+      fixture.destroy();
+    }
+  });
+
   describe('chooseFolder', () => {
     const audioFile = { fileKey: 'a.mp3|1', relativePath: 'a.mp3', size: 1, mimeType: 'audio/mpeg', playable: true,
       file: new File(['1'], 'a.mp3') };

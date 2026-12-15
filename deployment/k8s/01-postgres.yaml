@@ -58,7 +58,7 @@ data:
         id                  UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
         party_id            VARCHAR     NOT NULL REFERENCES party(id) ON DELETE CASCADE,
         file_key            VARCHAR     NOT NULL,   -- "relative/path.mp3|sizeInBytes"
-        content_hash        VARCHAR,                -- SHA-256 of the first 1 MB + size (cache key)
+        content_hash        VARCHAR,                -- SHA-256 of the first 1 MB + size (identical files, cache key)
         mime_type           VARCHAR,
         duration_ms         INTEGER,
         artist              VARCHAR,
@@ -80,8 +80,8 @@ data:
     );
     CREATE INDEX local_track_party_idx ON local_track (party_id);
 
-    -- Recognition results shared across parties, keyed by file checksum. Holds no path, party or
-    -- host data; host corrections are never written here.
+    -- AcoustID results of songs without a name, shared across parties and keyed by file checksum.
+    -- Holds no path, party or host data. Expiry and version check: TrackRecognitionCache.java.
     CREATE TABLE track_recognition_cache (
         content_hash        VARCHAR     PRIMARY KEY,
         artist              VARCHAR,
@@ -90,6 +90,7 @@ data:
         mb_recording_id     VARCHAR,
         mb_release_group_id VARCHAR,
         matched             BOOLEAN     NOT NULL,   -- FALSE: AcoustID knew no match
+        matcher_version     INTEGER     NOT NULL,   -- entries of an older matcher are looked up again
         created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
