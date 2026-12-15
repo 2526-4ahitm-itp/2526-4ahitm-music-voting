@@ -26,6 +26,9 @@ public class LocalLibraryService {
     /** Largest accepted cover thumbnail (base64-decoded), about a 200 x 200 px JPEG. */
     static final int MAX_COVER_BYTES = 64 * 1024;
 
+    /** Files of one recording differ this much at most, e.g. through encoder padding. */
+    private static final int DUPLICATE_TOLERANCE_MS = 3000;
+
     /** Prefix of local artist keys stored in blocklist artist entries (design D14). */
     public static final String ARTIST_KEY_PREFIX = "local-artist:";
 
@@ -57,7 +60,8 @@ public class LocalLibraryService {
 
     /**
      * Stores a batch of files. Existing files (same {@code fileKey}) keep a fingerprint or host
-     * result; their technical fields are refreshed. A cached recognition result is applied at once.
+     * result; their technical fields are refreshed. Only songs without a name wait for a fingerprint lookup, unless the
+     * cache already knows them from an earlier party.
      */
     @Transactional
     public UploadResult upsert(String partyId, List<TrackUpload> uploads) {
@@ -105,6 +109,7 @@ public class LocalLibraryService {
             } else {
                 updated++;
             }
+            updateLookupNeed(t);
             applyCache(t);
             t.status = statusOf(t);
         }
@@ -154,6 +159,7 @@ public class LocalLibraryService {
         t.title = blankToNull(title);
         t.album = blankToNull(album);
         t.source = Source.HOST;
+        updateLookupNeed(t);
         t.status = statusOf(t);
         recomputeDuplicates(partyId);
         return Optional.of(t);
@@ -186,20 +192,7 @@ public class LocalLibraryService {
         if (t == null) {
             return;
         }
-        if (t.contentHash != null && TrackRecognitionCache.findById(t.contentHash) == null) {
-            TrackRecognitionCache c = new TrackRecognitionCache();
-            c.contentHash = t.contentHash;
-            c.matched = match != null;
-            if (match != null) {
-                c.artist = match.artist();
-                c.title = match.title();
-                c.album = match.album();
-                c.mbRecordingId = match.recordingId();
-                c.mbReleaseGroupId = match.releaseGroupId();
-            }
-            c.createdAt = OffsetDateTime.now();
-            c.persist();
-        }
+        remember(t.contentHash, match);
         if (match == null) {
             t.fingerprintState = FingerprintState.NO_MATCH;
         } else {
@@ -338,34 +331,51 @@ public class LocalLibraryService {
     }
 
     /**
-     * Groups files that are the same recording (same MusicBrainz recording or same checksum);
-     * the best file stays visible, the others become duplicates (design D7). Lossless files
-     * (WAV, FLAC) win over lossy ones, then the older entry.
+     * Finds files that are the same recording: same MusicBrainz recording, same checksum, or same
+     * artist and title with nearly the same length (named songs have no fingerprint result). The
+     * best file stays visible, the others become duplicates (design D7). Lossless files (WAV,
+     * FLAC) win over lossy ones, then the older entry.
      */
     void recomputeDuplicates(String partyId) {
         List<LocalTrack> tracks = LocalTrack.list("partyId", partyId);
-        Map<String, List<LocalTrack>> groups = new HashMap<>();
+        List<LocalTrack> candidates = new ArrayList<>();
         for (LocalTrack t : tracks) {
             t.duplicateOf = null;
-            if (t.status == Status.MISSING || t.status == Status.FAILED || !t.playable) {
-                continue;
-            }
-            String key = t.mbRecordingId != null ? "mb:" + t.mbRecordingId
-                    : t.contentHash != null ? "hash:" + t.contentHash : null;
-            if (key != null) {
-                groups.computeIfAbsent(key, k -> new ArrayList<>()).add(t);
+            if (t.status != Status.MISSING && t.status != Status.FAILED && t.playable) {
+                candidates.add(t);
             }
         }
-        for (List<LocalTrack> group : groups.values()) {
-            if (group.size() < 2) {
-                continue;
+        // Best file first, so the first file of every recording is the one that stays visible.
+        candidates.sort(Comparator.comparing((LocalTrack t) -> isLossless(t.mimeType) ? 0 : 1)
+                .thenComparing(t -> t.createdAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(t -> t.fileKey));
+        Map<String, LocalTrack> byRecording = new HashMap<>();
+        Map<String, LocalTrack> byHash = new HashMap<>();
+        Map<String, List<LocalTrack>> byName = new HashMap<>();
+        for (LocalTrack t : candidates) {
+            LocalTrack primary = t.mbRecordingId == null ? null : byRecording.get(t.mbRecordingId);
+            if (primary == null && t.contentHash != null) {
+                primary = byHash.get(t.contentHash);
             }
-            group.sort(Comparator.comparing((LocalTrack t) -> isLossless(t.mimeType) ? 0 : 1)
-                    .thenComparing(t -> t.createdAt, Comparator.nullsLast(Comparator.naturalOrder()))
-                    .thenComparing(t -> t.fileKey));
-            LocalTrack primary = group.get(0);
-            for (LocalTrack other : group.subList(1, group.size())) {
-                other.duplicateOf = primary.id;
+            String name = isBlank(t.artist) || isBlank(t.title) ? null
+                    : normalizeArtist(t.artist) + "\n" + normalizeArtist(t.title);
+            if (primary == null && name != null) {
+                primary = byName.getOrDefault(name, List.of()).stream()
+                        .filter(other -> sameLength(t, other)).findFirst().orElse(null);
+            }
+            if (primary != null) {
+                t.duplicateOf = primary.id;
+            }
+            // Duplicates register the visible file too, so a third file can match through them.
+            LocalTrack visible = primary == null ? t : primary;
+            if (t.mbRecordingId != null) {
+                byRecording.putIfAbsent(t.mbRecordingId, visible);
+            }
+            if (t.contentHash != null) {
+                byHash.putIfAbsent(t.contentHash, visible);
+            }
+            if (primary == null && name != null) {
+                byName.computeIfAbsent(name, k -> new ArrayList<>()).add(t);
             }
         }
         for (LocalTrack t : tracks) {
@@ -376,13 +386,33 @@ public class LocalLibraryService {
         }
     }
 
-    /** Uses an earlier AcoustID result for the same file content, if any. */
-    private void applyCache(LocalTrack t) {
-        if (t.contentHash == null || t.source == Source.HOST || t.fingerprintState != FingerprintState.PENDING) {
+    /** Unknown lengths never match: a live version with the same title must stay visible. */
+    private static boolean sameLength(LocalTrack a, LocalTrack b) {
+        return a.durationMs != null && b.durationMs != null
+                && Math.abs(a.durationMs - b.durationMs) <= DUPLICATE_TOLERANCE_MS;
+    }
+
+    /**
+     * Only songs without artist or title are looked up by fingerprint: a lookup of a named song
+     * costs time and tends to replace good tags. A song skipped earlier (e.g. no API key) that is
+     * still unknown gets another chance.
+     */
+    private static void updateLookupNeed(LocalTrack t) {
+        boolean unnamed = isBlank(t.artist) || isBlank(t.title);
+        if (!unnamed && t.fingerprintState == FingerprintState.PENDING) {
+            t.fingerprintState = FingerprintState.SKIPPED;
+        } else if (unnamed && t.source != Source.HOST && t.fingerprintState == FingerprintState.SKIPPED) {
+            t.fingerprintState = FingerprintState.PENDING;
+        }
+    }
+
+    /** Uses the result of an earlier party for the same file, so no new lookup is needed. */
+    private static void applyCache(LocalTrack t) {
+        if (t.contentHash == null || t.fingerprintState != FingerprintState.PENDING) {
             return;
         }
         TrackRecognitionCache c = TrackRecognitionCache.findById(t.contentHash);
-        if (c == null) {
+        if (c == null || !c.isUsable(OffsetDateTime.now())) {
             return;
         }
         if (c.matched) {
@@ -392,13 +422,37 @@ public class LocalLibraryService {
         }
     }
 
+    /** Stores the newest result for a file; an expired or outdated entry is overwritten. */
+    private static void remember(String contentHash, AcoustIdClient.Match match) {
+        if (contentHash == null) {
+            return;
+        }
+        TrackRecognitionCache c = TrackRecognitionCache.findById(contentHash);
+        boolean isNew = c == null;
+        if (isNew) {
+            c = new TrackRecognitionCache();
+            c.contentHash = contentHash;
+        }
+        c.matched = match != null;
+        c.artist = match == null ? null : match.artist();
+        c.title = match == null ? null : match.title();
+        c.album = match == null ? null : match.album();
+        c.mbRecordingId = match == null ? null : match.recordingId();
+        c.mbReleaseGroupId = match == null ? null : match.releaseGroupId();
+        c.matcherVersion = TrackRecognitionCache.MATCHER_VERSION;
+        c.createdAt = OffsetDateTime.now();
+        if (isNew) {
+            c.persist();
+        }
+    }
+
     private static void applyMatch(LocalTrack t, String artist, String title, String album,
                                    String recordingId, String releaseGroupId) {
         t.fingerprintState = FingerprintState.DONE;
         t.mbRecordingId = recordingId;
         t.mbReleaseGroupId = releaseGroupId;
         if (!t.hasCover && releaseGroupId != null) {
-            t.coverUrl = "https://coverartarchive.org/release-group/" + releaseGroupId + "/front-250";
+            t.coverUrl = CoverArtClient.frontCoverUrl(releaseGroupId);
         }
         if (t.source == Source.HOST) {
             return;

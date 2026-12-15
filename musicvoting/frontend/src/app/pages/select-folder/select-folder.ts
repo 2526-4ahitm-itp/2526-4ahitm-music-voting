@@ -44,6 +44,8 @@ export class SelectFolder implements OnInit, OnDestroy {
   readonly canContinue = computed(() => (this.status()?.visible ?? 0) > 0);
   readonly hasFolder = computed(() => this.progress().phase !== 'idle' || (this.status()?.total ?? 0) > 0);
   readonly limitReached = computed(() => this.progress().limitReached);
+  /** Songs without a name are still being looked up; without an API key nothing is. */
+  readonly recognitionRunning = computed(() => !this.noFingerprint() && (this.status()?.fingerprintPending ?? 0) > 0);
   readonly noFingerprint = computed(() => this.status() !== null && this.status()!.acoustidConfigured === false);
 
   partyId: string | null = null;

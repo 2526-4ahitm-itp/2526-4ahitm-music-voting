@@ -257,7 +257,7 @@ class LocalPartyTest {
     // --- host correction ---
 
     @Test
-    void correction_makesUnknownSongVisible_withoutWritingTheCache() {
+    void correction_makesUnknownSongVisible_andEndsTheLookup() {
         String[] p = newParty();
         Map<String, String> ids = upload(p, List.of(file("x.wav|1", null, null, "h-corr", "audio/wav", true)));
         String id = ids.get("x.wav|1");
@@ -269,6 +269,9 @@ class LocalPartyTest {
                 .then().statusCode(200).body("source", equalTo("HOST")).body("status", equalTo("OK"));
 
         assertEquals(List.of("local:" + id), searchUris(p[0], "ärzte"));
+        // a named song needs no lookup any more
+        assertEquals(LocalTrack.FingerprintState.SKIPPED, track(id).fingerprintState);
+        // the correction belongs to this party only
         assertNull(QuarkusTransaction.requiringNew().call(() -> TrackRecognitionCache.findById("h-corr")));
         assertTrue(eventsOf("local-catalog-updated", p[0]) >= 1);
     }
@@ -308,22 +311,98 @@ class LocalPartyTest {
     }
 
     @Test
-    void cachedResult_isUsedInTheNextParty_withoutANewLookup() throws Exception {
-        String[] first = newParty();
+    void onlySongsWithoutANameWaitForALookup() {
+        String[] p = newParty();
+        when(acoustId.isConfigured()).thenReturn(true);
+        Map<String, String> ids = upload(p, List.of(
+                file("ABBA - Super Trouper.mp3|1", "ABBA", "Super Trouper", "h-n1", "audio/mpeg", true),
+                file("Musik.mp3|2", null, null, "h-n2", "audio/mpeg", true)));
+        String named = ids.get("ABBA - Super Trouper.mp3|1");
+        assertEquals(LocalTrack.FingerprintState.SKIPPED, track(named).fingerprintState);
+        assertEquals(LocalTrack.FingerprintState.PENDING, track(ids.get("Musik.mp3|2")).fingerprintState);
+        // even if a client sends a fingerprint of a named song, it is not looked up
+        given().header("Authorization", "Bearer " + p[1]).contentType(ContentType.JSON)
+                .body(List.of(Map.of("trackId", named, "fingerprint", "AQAA", "durationSeconds", 250)))
+                .when().post("/api/party/{id}/local/fingerprints", p[0])
+                .then().statusCode(202).body("queued", equalTo(0));
+    }
+
+    /** Uploads one unnamed file with this checksum into a new party and returns its track. */
+    private LocalTrack unnamedInNewParty(String hash) {
+        return track(upload(newParty(), List.of(file("Musik.mp3|1", null, null, hash, "audio/mpeg", true))).get("Musik.mp3|1"));
+    }
+
+    private void recognise(LocalTrack t, AcoustIdClient.Match match) throws Exception {
+        when(acoustId.lookup(anyString(), anyInt(), any())).thenReturn(Optional.ofNullable(match));
+        worker.process(new LocalRecognitionWorker.Job(t.partyId, t.id, "FP", 355, null));
+    }
+
+    private void changeCache(String hash, java.util.function.Consumer<TrackRecognitionCache> change) {
+        QuarkusTransaction.requiringNew().run(() -> change.accept(TrackRecognitionCache.findById(hash)));
+    }
+
+    @Test
+    void secondParty_usesTheCache_butKeepsNamesOfNamedFiles() throws Exception {
         cacheKeys.add("h-cache");
-        String id = upload(first, List.of(file("track07.wav|1", null, null, "h-cache", "audio/wav", true))).get("track07.wav|1");
-        when(acoustId.lookup(anyString(), anyInt(), any()))
-                .thenReturn(Optional.of(new AcoustIdClient.Match("Queen", "Bohemian Rhapsody", null, "rec-c", null)));
-        worker.process(new LocalRecognitionWorker.Job(first[0], UUID.fromString(id), "FP", 355, null));
-        reset(acoustId);
+        recognise(unnamedInNewParty("h-cache"), new AcoustIdClient.Match("Queen", "Bohemian Rhapsody", "A Night at the Opera", "rec-c", "rg-c"));
 
-        String[] second = newParty();
-        String id2 = upload(second, List.of(file("anders.wav|1", null, null, "h-cache", "audio/wav", true))).get("anders.wav|1");
-
-        LocalTrack t = track(id2);
+        LocalTrack t = unnamedInNewParty("h-cache");
         assertEquals("Queen", t.artist);
-        assertEquals(LocalTrack.Source.FINGERPRINT, t.source);
-        verify(acoustId, never()).lookup(anyString(), anyInt(), any());
+        assertEquals(LocalTrack.FingerprintState.DONE, t.fingerprintState, "nothing left to look up");
+        assertEquals(LocalTrack.Status.OK, t.status);
+        assertEquals("https://coverartarchive.org/release-group/rg-c/front-250", t.coverUrl);
+
+        LocalTrack named = track(upload(newParty(), List.of(
+                file("B - Lied.mp3|1", "B", "Lied", "h-cache", "audio/mpeg", true))).get("B - Lied.mp3|1"));
+        assertEquals("B", named.artist);
+    }
+
+    @Test
+    void cachedMatch_expiresAfter90Days_andIsOverwritten() throws Exception {
+        cacheKeys.add("h-old");
+        recognise(unnamedInNewParty("h-old"), new AcoustIdClient.Match("Falsch", "Falsch", null, "rec-x", null));
+        changeCache("h-old", c -> c.createdAt = OffsetDateTime.now().minusDays(89));
+        assertEquals("Falsch", unnamedInNewParty("h-old").artist);
+        changeCache("h-old", c -> c.createdAt = OffsetDateTime.now().minusDays(91));
+        LocalTrack t = unnamedInNewParty("h-old");
+        assertEquals(LocalTrack.FingerprintState.PENDING, t.fingerprintState);
+
+        recognise(t, new AcoustIdClient.Match("Adele", "Hello", null, "rec-h", null));
+        assertEquals("Adele", unnamedInNewParty("h-old").artist);
+    }
+
+    @Test
+    void cachedNoMatch_expiresAfter30Days() throws Exception {
+        cacheKeys.add("h-none");
+        recognise(unnamedInNewParty("h-none"), null);
+        assertEquals(LocalTrack.FingerprintState.NO_MATCH, unnamedInNewParty("h-none").fingerprintState);
+        changeCache("h-none", c -> c.createdAt = OffsetDateTime.now().minusDays(31));
+        assertEquals(LocalTrack.FingerprintState.PENDING, unnamedInNewParty("h-none").fingerprintState);
+    }
+
+    @Test
+    void cacheOfAnOlderMatcher_isIgnored() throws Exception {
+        cacheKeys.add("h-ver");
+        recognise(unnamedInNewParty("h-ver"), new AcoustIdClient.Match("Falsch", "Falsch", null, "rec-x", null));
+        changeCache("h-ver", c -> c.matcherVersion = TrackRecognitionCache.MATCHER_VERSION - 1);
+        assertEquals(LocalTrack.FingerprintState.PENDING, unnamedInNewParty("h-ver").fingerprintState);
+    }
+
+    @Test
+    void namedDuplicates_needTheSameLength() {
+        String[] p = newParty();
+        Map<String, Object> live = file("live.mp3|3", "ABBA", "Dancing Queen", "h-d3", "audio/mpeg", true);
+        live.put("durationMs", 260000);
+        Map<String, Object> noLength = file("ohne.mp3|4", "ABBA", "Dancing Queen", "h-d4", "audio/mpeg", true);
+        noLength.put("durationMs", null);
+        Map<String, Object> wav = file("b.wav|2", "Abba", "Dancing  Queen", "h-d2", "audio/wav", true);
+        wav.put("durationMs", 202000);
+        Map<String, String> ids = upload(p, List.of(
+                file("a.mp3|1", "ABBA", "Dancing Queen", "h-d1", "audio/mpeg", true), wav, live, noLength));
+        assertEquals(LocalTrack.Status.DUPLICATE, track(ids.get("a.mp3|1")).status);
+        assertEquals(LocalTrack.Status.OK, track(ids.get("b.wav|2")).status, "the lossless file stays");
+        assertEquals(LocalTrack.Status.OK, track(ids.get("live.mp3|3")).status);
+        assertEquals(LocalTrack.Status.OK, track(ids.get("ohne.mp3|4")).status);
     }
 
     @Test
@@ -341,7 +420,8 @@ class LocalPartyTest {
     @Test
     void fingerprints_withoutApiKey_areSkipped() {
         String[] p = newParty();
-        String id = upload(p, List.of(file("a.mp3|1", "A", "B", null, "audio/mpeg", true))).get("a.mp3|1");
+        List<Map<String, Object>> files = List.of(file("a.mp3|1", null, null, null, "audio/mpeg", true));
+        String id = upload(p, files).get("a.mp3|1");
         when(acoustId.isConfigured()).thenReturn(false);
         given().header("Authorization", "Bearer " + p[1]).contentType(ContentType.JSON)
                 .body(List.of(Map.of("trackId", id, "fingerprint", "AQAA", "durationSeconds", 30)))
@@ -350,6 +430,9 @@ class LocalPartyTest {
         assertEquals(LocalTrack.FingerprintState.SKIPPED, track(id).fingerprintState);
         given().header("Authorization", "Bearer " + p[1]).when().get("/api/party/{id}/local/status", p[0])
                 .then().statusCode(200).body("acoustidConfigured", equalTo(false));
+        // choosing the folder again gives the unknown song another chance
+        upload(p, files);
+        assertEquals(LocalTrack.FingerprintState.PENDING, track(id).fingerprintState);
     }
 
     // --- cover ---

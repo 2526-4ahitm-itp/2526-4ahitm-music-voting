@@ -123,7 +123,7 @@ die dein Browser abspielt). Das geht nur am **Computer** – in der iOS-App ist 
 2. Tippe auf **„Ordner wählen“** und wähle deinen Musikordner (Unterordner zählen mit, höchstens 5000 Songs).
    MusicVoting **liest die Dateien nur** – nichts wird umbenannt, verschoben oder hochgeladen.
 3. Die Songs werden erkannt: sofort über die eingebetteten Infos (Künstler, Titel) bzw. den Dateinamen,
-   danach im Hintergrund über einen **Audio-Fingerabdruck** – so werden auch Dateien wie `track07.wav` erkannt.
+   Songs ohne Namen wie `track07.wav` danach im Hintergrund über einen **Audio-Fingerabdruck**.
 4. Unter **„Songs prüfen und bearbeiten“** kannst du Künstler und Titel korrigieren. Unbekannte Songs sehen
    deine Gäste erst, wenn sie einen Namen haben. Auch während der Party geht das im Menü unter **„Songs bearbeiten“**.
 5. Tippe auf **„Weiter“**, richte optional die Blocklist ein und klick auf **„Player auf diesem Gerät öffnen“**.

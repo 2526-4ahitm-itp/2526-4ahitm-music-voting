@@ -76,11 +76,11 @@ Partys mit lokalem Ordner: welche Datei welcher Song ist. Die Datei selbst bleib
 | `source` | `VARCHAR` | `TAG`, `FILENAME`, `FINGERPRINT`, `HOST`, `UNKNOWN` |
 | `status` | `VARCHAR` | nur `OK` ist für Gäste sichtbar |
 | `cover_thumb` / `has_cover` / `cover_url` | `BYTEA` / `BOOLEAN` / `TEXT` | eingebettetes Cover (≤ 200 px) oder Cover-Art-Archive-Link |
-| `fingerprint_state` | `VARCHAR` | `PENDING`, `DONE`, `NO_MATCH`, `SKIPPED` |
+| `fingerprint_state` | `VARCHAR` | `PENDING`, `DONE`, `NO_MATCH`, `SKIPPED` (Name schon bekannt oder kein API-Key) |
 | `played` | `BOOLEAN` | Auto-Refill bevorzugt ungespielte Songs |
 
 ### `track_recognition_cache`
-AcoustID-Ergebnisse partyübergreifend, Schlüssel `content_hash`. Enthält keine Pfade, Partys oder Host-Daten; Host-Korrekturen landen nie hier.
+AcoustID-Ergebnisse unbenannter Songs, partyübergreifend, Schlüssel `content_hash`. Enthält keine Pfade, Partys oder Host-Daten; Host-Korrekturen landen nie hier. Treffer gelten 90 Tage, „kein Treffer" 30 Tage. Einträge mit älterer `matcher_version` werden neu abgefragt.
 
 ## Beziehungen
 

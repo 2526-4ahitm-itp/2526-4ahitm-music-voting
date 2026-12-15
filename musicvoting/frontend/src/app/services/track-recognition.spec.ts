@@ -193,7 +193,7 @@ describe('TrackRecognitionService.describe (tags first, file name as fallback)',
   });
 });
 
-describe('contentHash (recognition cache key)', () => {
+describe('contentHash (checksum and recognition cache key)', () => {
   it('is a SHA-256 hex string that is the same for the same content', async () => {
     const a = await contentHash(new Blob(['same bytes']));
     const b = await contentHash(new Blob(['same bytes']));
